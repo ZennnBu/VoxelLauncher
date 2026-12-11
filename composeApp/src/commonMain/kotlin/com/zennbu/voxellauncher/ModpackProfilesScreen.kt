@@ -185,6 +185,19 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                                 } finally { checkingLoader = false; refreshProfiles() }
                             }
                         }) { Text("DOWNLOAD FORGE") }
+                        val forgeJava = detectJavaRuntime().executable
+                        Button(enabled = !busy && !checkingLoader && hasForge && forgeJava != null, onClick = {
+                            scope.launch {
+                                checkingLoader = true
+                                loaderCheckText = "Running official Forge installer in this profile…"
+                                try {
+                                    val result = executeForgeInstallerForProfile(p.id, root, forgeJava!!)
+                                    loaderCheckText = "Forge installer finished • profile setup generated • launch metadata still needs verification"
+                                } catch (e: Exception) {
+                                    loaderCheckText = "Forge install failed • ${e.message ?: "unknown error"}"
+                                } finally { checkingLoader = false; refreshProfiles() }
+                            }
+                        }) { Text("RUN FORGE INSTALLER") }
                         Button(enabled = !busy && !checkingLoader, onClick = {
                             scope.launch {
                                 checkingLoader = true
