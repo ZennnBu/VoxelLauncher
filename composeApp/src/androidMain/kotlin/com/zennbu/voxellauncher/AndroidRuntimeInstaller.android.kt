@@ -160,11 +160,11 @@ private fun extractZip(archive: File, staging: File, archiveRoot: String) {
     }
 }
 
-private fun extractTarXz(archive: File, staging: File, archiveRoot: String) {
+private suspend fun extractTarXz(archive: File, staging: File, archiveRoot: String) {
     var expanded = 0L
     TarArchiveInputStream(XZInputStream(BufferedInputStream(archive.inputStream()))).use { tar ->
         while (true) {
-            currentCoroutineContextForExtractionCheck()
+            currentCoroutineContext().ensureActive()
             val entry = tar.nextEntry ?: break
             val relative = shouldExtract(entry.name, archiveRoot)
             if (relative == null) continue
@@ -197,10 +197,6 @@ private fun extractTarXz(archive: File, staging: File, archiveRoot: String) {
             }
         }
     }
-}
-
-private fun currentCoroutineContextForExtractionCheck() {
-    // Extraction is bounded by archive size and runs on Dispatchers.IO.
 }
 
 private fun findRuntimeDirectory(staging: File): File {
