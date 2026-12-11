@@ -18,7 +18,8 @@ An original, landscape-first launcher for **Minecraft: Java Edition**.
 - Installed-content manager for local mods and resource packs, with enable/disable and confirmed removal actions
 - Modrinth mod and resource-pack file installation into standard game folders
 - Modrinth modpack `.mrpack` import into isolated profile folders, including indexed dependency downloads, SHA-512 verification, and overrides
-- Configurable minimum and maximum heap memory controls
+- Configurable minimum and maximum heap memory controls, persisted between sessions and applied to prepared JVM launch arguments
+- Persisted renderer preference (selection only; native renderer integration remains pending)
 - Original matte-black and metallic-gold landscape dashboard
 - Android graphics backend selection design: Auto, Holy GL4ES, LTW, Freedreno, Zink, and Turnip
 
