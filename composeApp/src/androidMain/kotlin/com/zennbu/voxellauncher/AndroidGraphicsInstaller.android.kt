@@ -24,7 +24,7 @@ suspend fun installAndroidGraphicsPackage(
     manifest: AndroidGraphicsPackageManifest,
     deviceAbi: String,
     apiLevel: Int,
-    onProgress: (Long, Long) -> Unit = {}
+    onProgress: (Long, Long) -> Unit = { _, _ -> }
 ): AndroidGraphicsInstallResult = withContext(Dispatchers.IO) {
     val validation = validateGraphicsPackageManifest(manifest, deviceAbi, apiLevel)
     require(validation.accepted) { validation.reasons.joinToString(" ") }
