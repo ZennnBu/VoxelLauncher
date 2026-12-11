@@ -49,6 +49,7 @@ suspend fun installAndroidRuntimePackage(
     }
     try {
         connection.connect()
+        check(connection.url.protocol.equals("https", ignoreCase = true)) { "Runtime download redirected away from HTTPS." }
         check(connection.responseCode in 200..299) { "Runtime download failed: HTTP ${connection.responseCode}" }
         var received = 0L
         connection.inputStream.use { input ->
@@ -79,12 +80,18 @@ suspend fun installAndroidRuntimePackage(
         check(actualHash.equals(runtime.archiveSha256, ignoreCase = true)) { "Runtime SHA-256 verification failed." }
 
         staging.mkdirs()
+        var extractedBytes = 0L
         ZipInputStream(archive.inputStream().buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 val name = entry.name.replace('\\', '/')
-                val normalized = if (runtime.archiveRoot.isBlank()) name
-                    else name.removePrefix(runtime.archiveRoot.trimEnd('/') + "/")
+                val archivePrefix = runtime.archiveRoot.trimEnd('/')
+                if (archivePrefix.isNotBlank() && name != archivePrefix && !name.startsWith("$archivePrefix/")) {
+                    zip.closeEntry()
+                    continue
+                }
+                val normalized = if (archivePrefix.isBlank()) name
+                    else name.removePrefix(archivePrefix + "/")
                 if (normalized.isBlank()) {
                     zip.closeEntry()
                     continue
@@ -98,7 +105,16 @@ suspend fun installAndroidRuntimePackage(
                 }
                 if (entry.isDirectory) output.mkdirs() else {
                     output.parentFile?.mkdirs()
-                    output.outputStream().buffered().use { zip.copyTo(it) }
+                    output.outputStream().buffered().use { destination ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            extractedBytes += count
+                            check(extractedBytes <= 2_500_000_000L) { "Runtime archive expands beyond the 2.5 GB safety limit." }
+                            destination.write(buffer, 0, count)
+                        }
+                    }
                 }
                 zip.closeEntry()
             }
