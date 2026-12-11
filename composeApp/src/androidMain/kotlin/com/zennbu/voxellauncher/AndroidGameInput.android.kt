@@ -120,7 +120,7 @@ object AndroidGameInputMapper {
         KeyEvent.KEYCODE_LEFT_BRACKET to 91, KeyEvent.KEYCODE_BACKSLASH to 92,
         KeyEvent.KEYCODE_RIGHT_BRACKET to 93, KeyEvent.KEYCODE_GRAVE to 96,
         KeyEvent.KEYCODE_ESCAPE to 256, KeyEvent.KEYCODE_ENTER to 257,
-        KeyEvent.KEYCODE_TAB to 258, KeyEvent.KEYCODE_BACKSPACE to 259,
+        KeyEvent.KEYCODE_TAB to 258, KeyEvent.KEYCODE_DEL to 259,
         KeyEvent.KEYCODE_INSERT to 260, KeyEvent.KEYCODE_FORWARD_DEL to 261,
         KeyEvent.KEYCODE_DPAD_RIGHT to 262, KeyEvent.KEYCODE_DPAD_LEFT to 263,
         KeyEvent.KEYCODE_DPAD_DOWN to 264, KeyEvent.KEYCODE_DPAD_UP to 265,
