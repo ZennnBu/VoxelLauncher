@@ -88,6 +88,7 @@ fun App() {
                         )
                         "Versions" -> VersionBrowserScreen(Modifier.weight(1f).fillMaxWidth())
                         "Runtime Manager" -> AndroidRuntimeManagerPanel(Modifier.weight(1f).fillMaxWidth())
+                        "Diagnostics" -> AndroidCrashDiagnosticsPanel(Modifier.weight(1f).fillMaxWidth())
                         "Settings" -> SettingsPanel(
                             Modifier.weight(1f).fillMaxWidth(),
                             minimumMemoryMb, maximumMemoryMb,
@@ -189,6 +190,7 @@ private fun Sidebar(selectedSection: String, onSelect: (String) -> Unit) {
                 NavItem("Account", selectedSection == "Account") { onSelect("Account") }
                 NavItem("Versions", selectedSection == "Versions") { onSelect("Versions") }
                 NavItem("Runtime Manager", selectedSection == "Runtime Manager") { onSelect("Runtime Manager") }
+                NavItem("Diagnostics", selectedSection == "Diagnostics") { onSelect("Diagnostics") }
                 NavItem("Settings", selectedSection == "Settings") { onSelect("Settings") }
             }
         }
