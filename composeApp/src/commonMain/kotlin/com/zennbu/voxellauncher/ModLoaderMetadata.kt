@@ -103,3 +103,51 @@ suspend fun resolveFabricProfileForMinecraft(minecraftVersion: String, loaderVer
     }
     return fetchFabricProfile(minecraftVersion, loaderVersion)
 }
+
+
+data class FabricProfileSummary(
+    val minecraftVersion: String,
+    val loaderVersion: String,
+    val mainClass: String,
+    val libraryCoordinates: List<String>
+)
+
+data class ForgeInstallerArtifact(
+    val minecraftVersion: String,
+    val forgeVersion: String,
+    val installerUrl: String,
+    val artifactCoordinate: String
+)
+
+/** Extracts launch metadata from the official Fabric profile response for later installer integration. */
+suspend fun summarizeFabricProfile(minecraftVersion: String, loaderVersion: String): FabricProfileSummary {
+    val profile = resolveFabricProfileForMinecraft(minecraftVersion, loaderVersion)
+    val mainClass = profile["mainClass"]?.jsonPrimitive?.contentOrNull
+        ?: error("Fabric profile does not declare a main class.")
+    val libraries = profile["libraries"]?.jsonArray.orEmpty().mapNotNull { item ->
+        item.jsonObject["name"]?.jsonPrimitive?.contentOrNull
+    }
+    return FabricProfileSummary(minecraftVersion, loaderVersion, mainClass, libraries)
+}
+
+/** Builds the official Maven installer artifact URL after checking the requested Forge version is promoted. */
+suspend fun resolveForgeInstallerArtifact(
+    minecraftVersion: String,
+    forgeVersion: String
+): ForgeInstallerArtifact {
+    require(minecraftVersion.isNotBlank() && forgeVersion.isNotBlank())
+    val promotions = fetchForgePromotion(minecraftVersion)
+    val promoted = listOfNotNull(promotions.recommended, promotions.latest)
+    require(forgeVersion in promoted) {
+        "Forge $forgeVersion is not listed as recommended/latest for Minecraft $minecraftVersion."
+    }
+    val combined = "$minecraftVersion-$forgeVersion"
+    val coordinate = "net.minecraftforge:forge:$combined:installer"
+    val fileName = "forge-$combined-installer.jar"
+    return ForgeInstallerArtifact(
+        minecraftVersion,
+        forgeVersion,
+        "https://maven.minecraftforge.net/net/minecraftforge/forge/$combined/$fileName",
+        coordinate
+    )
+}
