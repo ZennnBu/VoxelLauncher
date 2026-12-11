@@ -157,3 +157,19 @@ actual suspend fun platformDeleteFile(path: String) = withContext(Dispatchers.IO
     val target = File(path).canonicalFile
     check(target.isFile && target.delete()) { "Could not remove content file" }
 }
+
+
+actual suspend fun platformReadLauncherPreferences(): String? = withContext(Dispatchers.IO) {
+    val file = File(defaultMinecraftDirectory(), "launcher-preferences.properties")
+    file.takeIf { it.isFile }?.readText()
+}
+
+actual suspend fun platformWriteLauncherPreferences(contents: String) = withContext(Dispatchers.IO) {
+    val root = File(defaultMinecraftDirectory()).canonicalFile
+    check(root.mkdirs() || root.isDirectory) { "Could not create launcher directory" }
+    val file = File(root, "launcher-preferences.properties")
+    val temporary = File(root, "launcher-preferences.properties.tmp")
+    temporary.writeText(contents)
+    check(!file.exists() || file.delete()) { "Could not replace preferences" }
+    check(temporary.renameTo(file)) { "Could not save preferences" }
+}
