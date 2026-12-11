@@ -65,6 +65,7 @@ fun App() {
                         "Modpacks" -> ModrinthLibraryScreen(ModrinthContentType.MODPACK)
                         "Resource Packs" -> ModrinthLibraryScreen(ModrinthContentType.RESOURCE_PACK)
                         "Installed" -> InstalledContentScreen()
+                        "Profiles" -> ModpackProfilesScreen(Modifier.weight(1f).fillMaxWidth())
                         "Versions" -> VersionBrowserScreen(Modifier.weight(1f).fillMaxWidth())
                         "Settings" -> SettingsPanel(
                             Modifier.weight(1f).fillMaxWidth(),
@@ -161,6 +162,7 @@ private fun Sidebar(selectedSection: String, onSelect: (String) -> Unit) {
                 NavItem("Modpacks", selectedSection == "Modpacks") { onSelect("Modpacks") }
                 NavItem("Resource Packs", selectedSection == "Resource Packs") { onSelect("Resource Packs") }
                 NavItem("Installed", selectedSection == "Installed") { onSelect("Installed") }
+                NavItem("Profiles", selectedSection == "Profiles") { onSelect("Profiles") }
                 NavItem("Versions", selectedSection == "Versions") { onSelect("Versions") }
                 NavItem("Settings", selectedSection == "Settings") { onSelect("Settings") }
             }
