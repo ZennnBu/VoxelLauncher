@@ -94,7 +94,8 @@ suspend fun createMinecraftInstallPlan(
     targetOs: MinecraftTargetOs = MinecraftTargetOs.LINUX,
     architecture: String = "x86_64",
     osVersion: String? = null,
-    featureFlags: Map<String, Boolean> = emptyMap()
+    featureFlags: Map<String, Boolean> = emptyMap(),
+    includeNativeLibraries: Boolean = true
 ): MinecraftInstallPlan {
     val http = HttpClient(CIO)
     return try {
@@ -144,7 +145,7 @@ suspend fun createMinecraftInstallPlan(
             }
             val nativeTemplate = library["natives"]?.jsonObject
                 ?.get(nativeKey)?.jsonPrimitive?.contentOrNull
-            if (nativeTemplate != null) {
+            if (includeNativeLibraries && nativeTemplate != null) {
                 val archToken = if (architecture.contains("64")) "64" else "32"
                 val classifier = nativeTemplate.replace("${'$'}{arch}", archToken)
                 artifact(
