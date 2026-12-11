@@ -1,0 +1,95 @@
+package com.zennbu.voxellauncher
+
+data class MinecraftLaunchOptions(
+    val minimumMemoryMb: Int = 512,
+    val maximumMemoryMb: Int = 4096,
+    val workingDirectory: String
+) {
+    init {
+        require(minimumMemoryMb >= 256) { "Minimum memory must be at least 256 MB" }
+        require(maximumMemoryMb >= minimumMemoryMb) { "Maximum memory must be >= minimum memory" }
+    }
+}
+
+data class MinecraftAccountSession(
+    val username: String,
+    val uuid: String,
+    val accessToken: String,
+    val userType: String = "msa",
+    val clientId: String = "",
+    val xuid: String = ""
+)
+
+data class MinecraftLaunchResult(
+    val started: Boolean,
+    val message: String
+)
+
+expect suspend fun platformStartMinecraft(
+    javaExecutable: String,
+    arguments: List<String>,
+    workingDirectory: String
+): String
+
+suspend fun launchInstalledMinecraft(
+    runtime: JavaRuntimeInfo,
+    requiredJavaMajor: Int?,
+    metadata: MinecraftLaunchArguments,
+    plan: MinecraftInstallPlan,
+    options: MinecraftLaunchOptions,
+    account: MinecraftAccountSession
+): MinecraftLaunchResult {
+    if (!isJavaRuntimeCompatible(runtime, requiredJavaMajor)) {
+        return MinecraftLaunchResult(false, "A compatible Java runtime is required.")
+    }
+    val executable = runtime.executable
+        ?: return MinecraftLaunchResult(false, "Java executable was not detected.")
+    if (account.username.isBlank() || account.uuid.isBlank() || account.accessToken.isBlank()) {
+        return MinecraftLaunchResult(false, "Sign in with an official Minecraft account before playing.")
+    }
+    if (metadata.mainClass.isBlank() || metadata.mainClass == "Not specified") {
+        return MinecraftLaunchResult(false, "Minecraft main class is missing.")
+    }
+
+    val separator = if (detectLauncherPlatform().targetOs == MinecraftTargetOs.WINDOWS) ";" else ":"
+    val clientPath = "${options.workingDirectory}/versions/${plan.versionId}/${plan.versionId}.jar"
+    val prepared = prepareMinecraftLaunch(
+        metadata,
+        plan,
+        MinecraftLaunchContext(
+            gameDirectory = options.workingDirectory,
+            assetsDirectory = "${options.workingDirectory}/assets",
+            librariesDirectory = "${options.workingDirectory}/libraries",
+            nativesDirectory = "${options.workingDirectory}/versions/${plan.versionId}/natives",
+            clientJarPath = clientPath,
+            username = account.username,
+            uuid = account.uuid,
+            accessToken = account.accessToken,
+            classpathSeparator = separator,
+            userType = account.userType,
+            clientId = account.clientId,
+            xuid = account.xuid
+        )
+    )
+    if (prepared.unresolvedPlaceholders.isNotEmpty()) {
+        return MinecraftLaunchResult(
+            false,
+            "Missing launch values: ${prepared.unresolvedPlaceholders.joinToString()}"
+        )
+    }
+
+    val jvm = prepared.jvmArguments.toMutableList()
+    if (jvm.none { it.startsWith("-Xms") }) jvm.add("-Xms${options.minimumMemoryMb}M")
+    if (jvm.none { it.startsWith("-Xmx") }) jvm.add("-Xmx${options.maximumMemoryMb}M")
+    if (jvm.none { it == "-cp" || it == "-classpath" }) {
+        jvm.add("-cp")
+        jvm.add(prepared.classpathEntries.joinToString(separator))
+    }
+    val command = jvm + prepared.mainClass + prepared.gameArguments
+    return try {
+        val detail = platformStartMinecraft(executable, command, options.workingDirectory)
+        MinecraftLaunchResult(true, detail)
+    } catch (error: Exception) {
+        MinecraftLaunchResult(false, error.message ?: "Could not start Minecraft.")
+    }
+}
