@@ -147,6 +147,12 @@ suspend fun executeForgeInstallerForProfile(
     val log = "$installerDirectory/installer.log"
     try {
         val detail = platformExecuteForgeInstaller(javaExecutable, installer, directory, log)
+        val generatedProfile = platformListDirectories("$directory/versions").any { versionFolder ->
+            runCatching {
+                platformReadTextFile("$directory/versions/$versionFolder/$versionFolder.json")
+            }.isSuccess
+        }
+        check(generatedProfile) { "Forge installer exited successfully but no version profile was generated." }
         writeLoaderStatus(directory, metadata, "forge-installed", detail)
         return LoaderInstallResult("Forge", declaredForge, 0, "installed", detail)
     } catch (error: Throwable) {
