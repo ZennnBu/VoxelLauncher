@@ -147,3 +147,10 @@ actual suspend fun platformVerifyFileHash(path: String, algorithm: String, expec
     }
     digest.digest().joinToString("") { "%02x".format(it) }.equals(expectedHash, ignoreCase = true)
 }
+
+actual suspend fun platformCreateDirectory(path: String) = withContext(Dispatchers.IO) {
+    val root = launcherFilesRoot().canonicalFile
+    val directory = File(root, path).canonicalFile
+    check(directory.path.startsWith(root.path + File.separator)) { "Unsafe profile directory" }
+    check(directory.mkdirs() || directory.isDirectory) { "Could not create profile directory" }
+}
