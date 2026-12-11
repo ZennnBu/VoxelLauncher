@@ -60,7 +60,7 @@ private fun ruleAllowsLibrary(
                 runCatching { Regex(osVersionPattern).containsMatchIn(osVersion) }.getOrDefault(false)))
         val requiredFeatures = rule["features"]?.jsonObject
         val featuresMatch = requiredFeatures == null || requiredFeatures.all { (key, value) ->
-            features[key] == value.jsonPrimitive.booleanOrNull
+            (features[key] ?: false) == value.jsonPrimitive.booleanOrNull
         }
         if (osMatches && featuresMatch) {
             allowed = rule["action"]?.jsonPrimitive?.contentOrNull == "allow"
