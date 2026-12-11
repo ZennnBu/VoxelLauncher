@@ -72,10 +72,16 @@ suspend fun launchInstalledMinecraft(
         require(profileGameVersion == plan.versionId) {
             "Active profile targets Minecraft ${profileGameVersion ?: "unknown"}, but ${plan.versionId} is selected."
         }
+        val declaredLoaders = manifest["loaders"]?.jsonArray.orEmpty()
         when (manifest["loaderInstallStatus"]?.jsonPrimitive?.contentOrNull) {
             "fabric-installed" -> mergeInstalledFabricProfile(metadata, selectedProfileDirectory)
             "forge-installed" -> mergeInstalledForgeProfile(metadata, selectedProfileDirectory)
-            else -> metadata
+            else -> {
+                require(declaredLoaders.isEmpty()) {
+                    "This profile requires Fabric/Forge. Complete its loader installation before launching."
+                }
+                metadata
+            }
         }
     } else metadata
     val clientPath = "${options.workingDirectory}/versions/${plan.versionId}/${plan.versionId}.jar"
