@@ -106,6 +106,7 @@ private fun GamePanel(modifier: Modifier = Modifier) {
     var planLoading by remember { mutableStateOf(false) }
     var planError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val launcherPlatform = remember { detectLauncherPlatform() }
 
     fun refreshVersions() {
         scope.launch {
@@ -144,7 +145,7 @@ private fun GamePanel(modifier: Modifier = Modifier) {
         if (current != null) {
             planLoading = true
             try {
-                installPlan = createMinecraftInstallPlan(current)
+                installPlan = createMinecraftInstallPlan(current, launcherPlatform.targetOs, launcherPlatform.architecture)
             } catch (_: Exception) {
                 planError = true
             } finally {
@@ -226,7 +227,7 @@ private fun GamePanel(modifier: Modifier = Modifier) {
             } else {
                 installPlan?.let { plan ->
                     Text(
-                        "Linux plan: ${plan.plannedFileCount} files • ${plan.libraries.size} libraries • ${plan.nativeLibraries.size} native • ${"%.1f".format(plan.totalKnownBytes / 1_000_000_000.0)} GB known",
+                        "${launcherPlatform.displayName} plan: ${plan.plannedFileCount} files • ${plan.libraries.size} libraries • ${plan.nativeLibraries.size} native • ${"%.1f".format(plan.totalKnownBytes / 1_000_000_000.0)} GB known",
                         color = Gold,
                         fontSize = 10.sp
                     )
