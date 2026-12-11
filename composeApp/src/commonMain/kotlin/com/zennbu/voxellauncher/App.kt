@@ -99,6 +99,9 @@ private fun GamePanel(modifier: Modifier = Modifier) {
     var expanded by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var versionDetails by remember { mutableStateOf<MinecraftVersionDetails?>(null) }
+    var detailsLoading by remember { mutableStateOf(false) }
+    var detailsError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun refreshVersions() {
@@ -116,6 +119,21 @@ private fun GamePanel(modifier: Modifier = Modifier) {
         }
     }
     LaunchedEffect(Unit) { refreshVersions() }
+    LaunchedEffect(selectedVersion?.id) {
+        val current = selectedVersion
+        versionDetails = null
+        detailsError = false
+        if (current != null) {
+            detailsLoading = true
+            try {
+                versionDetails = fetchMinecraftVersionDetails(current)
+            } catch (_: Exception) {
+                detailsError = true
+            } finally {
+                detailsLoading = false
+            }
+        }
+    }
 
     Column(modifier.background(Panel, RoundedCornerShape(18.dp))
         .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(22.dp),
@@ -162,12 +180,33 @@ private fun GamePanel(modifier: Modifier = Modifier) {
                 Text(if (loading) "Connecting to Mojang..." else "${versions.size} versions received from Mojang",
                     color = Muted, fontSize = 10.sp)
             }
+            if (detailsLoading) {
+                Text("Loading version metadata...", color = Muted, fontSize = 10.sp)
+            } else if (detailsError) {
+                Text("Version metadata unavailable. Select again to retry.", color = Color(0xFFE09A83), fontSize = 10.sp)
+            } else {
+                versionDetails?.let { details ->
+                    Column(
+                        Modifier.fillMaxWidth().background(PanelAlt, RoundedCornerShape(10.dp)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text("VERSION DETAILS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("Java required: ${details.javaMajorVersion?.toString() ?: "Not specified"}",
+                            color = White, fontSize = 10.sp)
+                        Text("Libraries: ${details.libraryCount}", color = White, fontSize = 10.sp)
+                        Text("Assets index: ${details.assetIndexId ?: "Not specified"}",
+                            color = Muted, fontSize = 9.sp)
+                        Text("Client file: ${if (details.clientDownloadUrl != null) "Available" else "Not listed"}",
+                            color = Muted, fontSize = 9.sp)
+                    }
+                }
+            }
             Box(Modifier.fillMaxWidth().background(Color(0xFF55452A), RoundedCornerShape(10.dp))
                 .padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
                 Text("INSTALL / PLAY — COMING NEXT", color = Color(0xFFD7C6A5), fontSize = 12.sp,
                     fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             }
-            Text("Version selection is connected. Game files and launching are not implemented yet.",
+            Text("Metadata is connected. Downloading game files and launching are not implemented yet.",
                 color = Muted, fontSize = 10.sp)
         }
     }
