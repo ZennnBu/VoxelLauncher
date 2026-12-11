@@ -21,7 +21,42 @@ data class LauncherDeviceDiagnostics(
     val freeStorageMb: Long,
     val appDataDirectory: String,
     val javaLaunchSupported: Boolean,
-    val graphicsStatus: String
+    val graphicsStatus: String,
+    val gpuRenderer: String,
+    val openGlVersion: String,
+    val vulkanAvailable: Boolean
 )
 
 expect fun readLauncherDeviceDiagnostics(): LauncherDeviceDiagnostics
+
+
+data class AndroidLaunchPreflight(
+    val ready: Boolean,
+    val blockers: List<String>,
+    val warnings: List<String>
+)
+
+fun evaluateAndroidLaunchPreflight(
+    diagnostics: LauncherDeviceDiagnostics,
+    requiredJavaMajor: Int?,
+    estimatedInstallBytes: Long,
+    minimumFreeStorageBytes: Long = 1_500_000_000L
+): AndroidLaunchPreflight {
+    val blockers = mutableListOf<String>()
+    val warnings = mutableListOf<String>()
+    if (!diagnostics.isAndroid) blockers += "This preflight is only for Android devices."
+    if (diagnostics.primaryArchitecture !in setOf("aarch64", "arm64-v8a")) {
+        blockers += "Only 64-bit ARM Android is currently targeted by the planned runtime integration."
+    }
+    if (diagnostics.apiLevel == null || diagnostics.apiLevel < 26) blockers += "Android API 26 or newer is required."
+    if (requiredJavaMajor == null) warnings += "Minecraft Java requirement has not been resolved yet."
+    if (!diagnostics.vulkanAvailable) warnings += "Vulkan feature is not reported by Android; Vulkan-based renderers cannot be selected safely."
+    if (diagnostics.openGlVersion.isBlank() || diagnostics.openGlVersion == "Unavailable") {
+        warnings += "OpenGL capability could not be queried."
+    }
+    val required = maxOf(minimumFreeStorageBytes, estimatedInstallBytes.coerceAtLeast(0L))
+    val free = diagnostics.freeStorageMb * 1024L * 1024L
+    if (free < required) blockers += "Insufficient free storage: need at least ${required / (1024L * 1024L)} MB, have ${diagnostics.freeStorageMb} MB."
+    if (!diagnostics.javaLaunchSupported) blockers += "Android Java runtime and game-process integration are not installed."
+    return AndroidLaunchPreflight(blockers.isEmpty(), blockers, warnings)
+}
