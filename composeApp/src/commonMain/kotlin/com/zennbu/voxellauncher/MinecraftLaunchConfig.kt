@@ -39,7 +39,7 @@ fun prepareMinecraftLaunch(
     maximumMemoryMb: Int = 4096
 ): PreparedMinecraftLaunch {
     val classpathEntries = plan.libraries.mapNotNull { it.relativePath }.map { path ->
-        context.librariesDirectory.trimEnd('/', '\\\\') + "/" + path
+        context.librariesDirectory.trimEnd('/', '\\') + "/" + path
     } + metadata.additionalClasspathEntries + context.clientJarPath
 
     val replacements = mapOf(
