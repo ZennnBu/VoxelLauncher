@@ -40,7 +40,7 @@ fun prepareMinecraftLaunch(
 ): PreparedMinecraftLaunch {
     val classpathEntries = plan.libraries.mapNotNull { it.relativePath }.map { path ->
         context.librariesDirectory.trimEnd('/', '\\\\') + "/" + path
-    } + context.clientJarPath
+    } + metadata.additionalClasspathEntries + context.clientJarPath
 
     val replacements = mapOf(
         "auth_player_name" to context.username,
