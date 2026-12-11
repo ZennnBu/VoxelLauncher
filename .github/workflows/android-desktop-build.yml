@@ -1,0 +1,53 @@
+name: VoxelLauncher Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - '**.kt'
+      - '**.kts'
+      - '**.xml'
+      - 'gradle/**'
+      - '.github/workflows/android-desktop-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voxel-launcher-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-and-desktop:
+    name: Android APK + Desktop compile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - name: Android debug APK
+        run: gradle :composeApp:assembleDebug --stacktrace
+
+      - name: Desktop Kotlin compilation
+        run: gradle :composeApp:compileKotlinDesktop --stacktrace
+
+      - name: Upload debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoxelLauncher-Android-debug
+          path: composeApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
