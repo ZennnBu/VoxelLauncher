@@ -199,3 +199,28 @@ actual suspend fun platformWriteLauncherPreferences(contents: String) = withCont
     check(!file.exists() || file.delete()) { "Could not replace preferences" }
     check(temporary.renameTo(file)) { "Could not save preferences" }
 }
+
+
+actual suspend fun platformDirectoryExists(path: String): Boolean = withContext(Dispatchers.IO) {
+    val root = launcherFilesRoot().canonicalFile
+    val target = File(root, path).canonicalFile
+    check(target.path.startsWith(root.path + File.separator)) { "Unsafe directory path" }
+    target.isDirectory
+}
+
+actual suspend fun platformRenameDirectory(sourcePath: String, destinationPath: String) = withContext(Dispatchers.IO) {
+    val root = launcherFilesRoot().canonicalFile
+    val source = File(root, sourcePath).canonicalFile
+    val destination = File(root, destinationPath).canonicalFile
+    check(source.path.startsWith(root.path + File.separator) && destination.path.startsWith(root.path + File.separator)) { "Unsafe directory rename path" }
+    check(source.isDirectory && !destination.exists()) { "Source directory missing or destination exists" }
+    destination.parentFile?.mkdirs()
+    check(source.renameTo(destination)) { "Could not publish imported profile" }
+}
+
+actual suspend fun platformDeleteDirectory(path: String) = withContext(Dispatchers.IO) {
+    val root = launcherFilesRoot().canonicalFile
+    val target = File(root, path).canonicalFile
+    check(target.path.startsWith(root.path + File.separator)) { "Unsafe directory delete path" }
+    if (target.exists()) check(target.deleteRecursively()) { "Could not clean staging directory" }
+}
