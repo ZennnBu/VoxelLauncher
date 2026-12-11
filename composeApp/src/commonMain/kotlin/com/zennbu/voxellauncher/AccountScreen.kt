@@ -50,6 +50,7 @@ fun AccountScreen(
             value = clientId,
             onValueChange = onClientIdChange,
             modifier = Modifier.fillMaxWidth(),
+            enabled = account == null,
             singleLine = true,
             label = { Text("Microsoft OAuth Application Client ID") },
             placeholder = { Text("Paste your public Client ID") }
