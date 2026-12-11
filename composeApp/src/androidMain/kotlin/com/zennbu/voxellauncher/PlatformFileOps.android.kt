@@ -183,3 +183,19 @@ actual suspend fun platformDeleteFile(path: String) = withContext(Dispatchers.IO
     check(target.path.startsWith(root.path + File.separator)) { "Unsafe content delete path" }
     check(target.isFile && target.delete()) { "Could not remove content file" }
 }
+
+
+actual suspend fun platformReadLauncherPreferences(): String? = withContext(Dispatchers.IO) {
+    val file = File(launcherFilesRoot(), "launcher-preferences.properties")
+    file.takeIf { it.isFile }?.readText()
+}
+
+actual suspend fun platformWriteLauncherPreferences(contents: String) = withContext(Dispatchers.IO) {
+    val root = launcherFilesRoot().canonicalFile
+    val file = File(root, "launcher-preferences.properties").canonicalFile
+    check(file.parentFile == root) { "Unsafe preferences path" }
+    val temporary = File(root, "launcher-preferences.properties.tmp")
+    temporary.writeText(contents)
+    check(!file.exists() || file.delete()) { "Could not replace preferences" }
+    check(temporary.renameTo(file)) { "Could not save preferences" }
+}
