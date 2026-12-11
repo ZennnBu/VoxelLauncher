@@ -102,6 +102,9 @@ private fun GamePanel(modifier: Modifier = Modifier) {
     var versionDetails by remember { mutableStateOf<MinecraftVersionDetails?>(null) }
     var detailsLoading by remember { mutableStateOf(false) }
     var detailsError by remember { mutableStateOf(false) }
+    var installPlan by remember { mutableStateOf<MinecraftInstallPlan?>(null) }
+    var planLoading by remember { mutableStateOf(false) }
+    var planError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun refreshVersions() {
@@ -131,6 +134,21 @@ private fun GamePanel(modifier: Modifier = Modifier) {
                 detailsError = true
             } finally {
                 detailsLoading = false
+            }
+        }
+    }
+    LaunchedEffect(selectedVersion?.id) {
+        val current = selectedVersion
+        installPlan = null
+        planError = false
+        if (current != null) {
+            planLoading = true
+            try {
+                installPlan = createMinecraftInstallPlan(current)
+            } catch (_: Exception) {
+                planError = true
+            } finally {
+                planLoading = false
             }
         }
     }
@@ -199,6 +217,19 @@ private fun GamePanel(modifier: Modifier = Modifier) {
                         Text("Client file: ${if (details.clientDownloadUrl != null) "Available" else "Not listed"}",
                             color = Muted, fontSize = 9.sp)
                     }
+                }
+            }
+            if (planLoading) {
+                Text("Preparing download manifest...", color = Muted, fontSize = 10.sp)
+            } else if (planError) {
+                Text("Could not prepare the download manifest.", color = Color(0xFFE09A83), fontSize = 10.sp)
+            } else {
+                installPlan?.let { plan ->
+                    Text(
+                        "Install plan: ${plan.plannedFileCount} files • ${plan.libraries.size} libraries • ${"%.1f".format(plan.totalKnownBytes / 1_000_000_000.0)} GB known",
+                        color = Gold,
+                        fontSize = 10.sp
+                    )
                 }
             }
             Box(Modifier.fillMaxWidth().background(Color(0xFF55452A), RoundedCornerShape(10.dp))
