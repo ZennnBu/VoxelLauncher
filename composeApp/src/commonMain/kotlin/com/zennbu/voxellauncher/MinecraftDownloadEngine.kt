@@ -79,3 +79,9 @@ expect suspend fun platformCopyDirectory(sourcePath: String, destinationPath: St
 expect suspend fun platformVerifyFileHash(path: String, algorithm: String, expectedHash: String): Boolean
 
 expect suspend fun platformCreateDirectory(path: String)
+
+
+/** Lists direct files in a launcher-managed game subfolder. */
+expect suspend fun platformListFiles(directoryPath: String): List<String>
+expect suspend fun platformRenameFile(sourcePath: String, destinationPath: String)
+expect suspend fun platformDeleteFile(path: String)
