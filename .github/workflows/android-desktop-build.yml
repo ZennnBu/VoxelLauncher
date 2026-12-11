@@ -8,6 +8,9 @@ on:
       - '**.kt'
       - '**.kts'
       - '**.xml'
+      - '**.cpp'
+      - '**.h'
+      - '**.c'
       - 'gradle/**'
       - '.github/workflows/android-desktop-build.yml'
 
@@ -20,7 +23,7 @@ concurrency:
 
 jobs:
   android:
-    name: Android APK
+    name: Android ARM64 APK + JNI
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -32,13 +35,26 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and CMake
+        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14'
 
-      - name: Build Android debug APK
+      - name: Build Android debug APK and native bridge
         run: gradle :composeApp:assembleDebug --stacktrace
+
+      - name: Verify ARM64 native bridge is packaged
+        run: |
+          APK=composeApp/build/outputs/apk/debug/composeApp-debug.apk
+          test -f "$APK"
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libtessera_bridge.so'
+          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libc\+\+_shared.so'
 
       - name: Upload Android debug APK
         if: success()
