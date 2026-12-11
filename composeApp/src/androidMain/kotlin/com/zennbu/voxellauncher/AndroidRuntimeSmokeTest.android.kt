@@ -24,11 +24,12 @@ suspend fun validateAndroidRuntimeStartup(
     val root = runtimeDirectory.canonicalFile
     val appRoot = VoxelLauncherApplication.context.filesDir.canonicalFile
     val runtimesRoot = File(appRoot, "runtimes").canonicalFile
-    require(root.path.startsWith(runtimesRoot.path + File.separator)) {
-        "Runtime must be inside the launcher's private runtimes directory."
+    require(root.parentFile == runtimesRoot && root.name == expectedJavaMajor.toString()) {
+        "Runtime must be the expected Java version inside the launcher's private runtimes directory."
     }
     val layout = inspectAndroidRuntimeLayout(root)
     if (!layout.complete) {
+        clearAndroidRuntimeValidation(root)
         return@withContext AndroidRuntimeSmokeTestResult(false, null, "", layout.detail)
     }
     val process = try {
@@ -46,6 +47,7 @@ suspend fun validateAndroidRuntimeStartup(
             }
             .start()
     } catch (error: Throwable) {
+        clearAndroidRuntimeValidation(root)
         return@withContext AndroidRuntimeSmokeTestResult(
             false, null, "", "Could not start Android JVM: ${error.message ?: "process error"}"
         )
@@ -54,6 +56,8 @@ suspend fun validateAndroidRuntimeStartup(
     val finished = process.waitFor(25, TimeUnit.SECONDS)
     if (!finished) {
         process.destroyForcibly()
+        process.waitFor(5, TimeUnit.SECONDS)
+        clearAndroidRuntimeValidation(root)
         return@withContext AndroidRuntimeSmokeTestResult(false, null, "", "Java version probe timed out.")
     }
     val output = process.inputStream.bufferedReader().use { it.readText().take(16_384) }
@@ -61,9 +65,11 @@ suspend fun validateAndroidRuntimeStartup(
     val major = version?.removePrefix("1.")?.substringBefore('.')?.toIntOrNull()
         ?: version?.substringBefore('.')?.toIntOrNull()
     val passed = process.exitValue() == 0 && major == expectedJavaMajor
+    if (passed) markAndroidRuntimeValidated(layout, expectedJavaMajor)
+    else clearAndroidRuntimeValidation(root)
     AndroidRuntimeSmokeTestResult(
         passed, major, output,
-        if (passed) "Android JVM startup probe passed for Java $major."
+        if (passed) "Android JVM startup probe passed for Java $major. Validation is saved on this device."
         else "Android JVM startup probe failed or reported an unexpected Java version."
     )
 }
