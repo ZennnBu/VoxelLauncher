@@ -43,7 +43,13 @@ suspend fun fetchTemurinRuntimeRelease(
         JavaRuntimeRelease(
             version = asset["release_name"]?.jsonPrimitive?.contentOrNull ?: "Java $javaMajorVersion",
             downloadUrl = package["link"]?.jsonPrimitive?.contentOrNull ?: error("Runtime download URL is missing."),
-            archiveType = package["name"]?.jsonPrimitive?.contentOrNull?.substringAfterLast('.', "") ?: "archive",
+            archiveType = package["name"]?.jsonPrimitive?.contentOrNull?.let { name ->
+                when {
+                    name.endsWith(".tar.gz", true) -> "tar.gz"
+                    name.endsWith(".zip", true) -> "zip"
+                    else -> name.substringAfterLast('.', "archive")
+                }
+            } ?: "archive",
             architecture = arch,
             operatingSystem = os
         )
