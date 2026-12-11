@@ -26,15 +26,17 @@ An original, landscape-first launcher for **Minecraft: Java Edition on Android**
 - Forge installer download and compatibility foundations.
 - Android device diagnostics: Android version, ABI, RAM, storage and GPU / graphics information.
 - Android Java Runtime Manager UI for Java 17, 21 and 25 with verified package downloads, safe extraction, install progress, cancellation and startup smoke tests. Successful startup validation is persisted locally and rechecked against the installed runtime files after app restarts.
-- Android surface host and input-forwarding groundwork.
-- Native library verification probes and renderer package validation groundwork.
+- Android SurfaceView host with lifecycle-safe callbacks, pointer normalization, multi-touch IDs, mouse-wheel input and Android-to-GLFW key/button mapping groundwork.
+- Android EGL window-surface session with OpenGL ES 3 preference and ES 2 fallback; this creates an EGL context but is not a GLFW/LWJGL renderer.
+- Native dependency graph planning, ABI normalization, SHA-256-gated library loading and renderer package validation groundwork.
 
 ## Important Android limitations
 
 **Minecraft Java gameplay is not yet ready to launch on Android.** Installing a Java runtime alone is not enough. A compatible Android LWJGL build, GLFW surface/window and input bridge, OpenAL audio backend, supported graphics driver packages, and end-to-end game launch integration are still required.
 
 - Android PLAY remains disabled until the required runtime and native components are genuinely verified.
-- The current Android surface host is not itself a working GLFW bridge.
+- The Android input adapter produces GLFW-compatible event identifiers, but there is still no native GLFW event queue or Android LWJGL bridge.
+- EGL context creation is available as a low-level Android surface primitive; Minecraft does not yet render through it.
 - Loading a native library is not proof that rendering or audio playback works.
 - Auto renderer selection is the safe default. Other renderers must remain unavailable until their real native packages and device compatibility are verified.
 - Fabric and Forge compatibility must be tested on-device and across supported Minecraft versions.
