@@ -159,7 +159,7 @@ suspend fun createMinecraftInstallPlan(
         val assetIndexArtifact = artifact(
             "Asset index",
             assetIndexObject,
-            assetIndexObject?.get("id")?.jsonPrimitive?.contentOrNull?.let { "indexes/$it.json" }
+            assetIndexObject?.get("id")?.jsonPrimitive?.contentOrNull?.let { "assets/indexes/$it.json" }
         )
 
         val assetObjects = if (assetIndexArtifact != null) {
@@ -176,7 +176,7 @@ suspend fun createMinecraftInstallPlan(
                     url = "https://resources.download.minecraft.net/$prefix/$hash",
                     sha1 = hash,
                     size = size,
-                    relativePath = "objects/$prefix/$hash"
+                    relativePath = "assets/objects/$prefix/$hash"
                 )
             }.orEmpty()
         } else {
