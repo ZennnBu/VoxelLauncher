@@ -20,10 +20,17 @@ suspend fun executeAndroidJvmProcess(
     val gate = validateAndroidJvmLaunchRequest(request)
     check(gate.allowed) { gate.blockers.joinToString(" ") }
 
+    val appRoot = VoxelLauncherApplication.context.filesDir.canonicalFile
+    val runtimeRoot = File(appRoot, "runtimes").canonicalFile
     val java = File(request.javaExecutable).canonicalFile
     val work = File(request.workingDirectory).canonicalFile
     val libraries = File(request.libraryDirectory).canonicalFile
     val natives = File(request.nativesDirectory).canonicalFile
+    check(java.path.startsWith(runtimeRoot.path + File.separator)) { "Java executable is outside the managed runtime directory." }
+    check(work.path.startsWith(appRoot.path + File.separator)) { "Game directory is outside launcher storage." }
+    check(libraries.path.startsWith(appRoot.path + File.separator) && natives.path.startsWith(appRoot.path + File.separator)) {
+        "Native or library path is outside launcher storage."
+    }
     check(java.isFile && java.canExecute()) { "Validated Java executable is not executable." }
     check(work.isDirectory) { "Minecraft working directory does not exist." }
     check(libraries.isDirectory && natives.isDirectory) { "Native or library directory is missing." }
