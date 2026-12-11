@@ -46,7 +46,7 @@ fun installVoxelCrashReporter(context: Context) {
 }
 
 @Composable
-fun AndroidCrashDiagnosticsPanel(modifier: Modifier = Modifier) {
+actual fun AndroidCrashDiagnosticsPanel(modifier: Modifier) {
     var report by remember { mutableStateOf<String?>(null) }
     var refreshed by remember { mutableIntStateOf(0) }
     LaunchedEffect(refreshed) {
