@@ -40,11 +40,11 @@ suspend fun fetchTemurinRuntimeRelease(
         val assets = runtimeCatalogJson.parseToJsonElement(http.get(url).bodyAsText()).jsonArray
         val asset = assets.firstOrNull()?.jsonObject ?: error("No Temurin runtime found for this platform.")
         val packageInfo = asset["binary"]?.jsonObject ?: error("Runtime package metadata is missing.")
-        val package = packageInfo["package"]?.jsonObject ?: error("Runtime download metadata is missing.")
+        val packageFile = packageInfo["package"]?.jsonObject ?: error("Runtime download metadata is missing.")
         JavaRuntimeRelease(
             version = asset["release_name"]?.jsonPrimitive?.contentOrNull ?: "Java $javaMajorVersion",
-            downloadUrl = package["link"]?.jsonPrimitive?.contentOrNull ?: error("Runtime download URL is missing."),
-            archiveType = package["name"]?.jsonPrimitive?.contentOrNull?.let { name ->
+            downloadUrl = packageFile["link"]?.jsonPrimitive?.contentOrNull ?: error("Runtime download URL is missing."),
+            archiveType = packageFile["name"]?.jsonPrimitive?.contentOrNull?.let { name ->
                 when {
                     name.endsWith(".tar.gz", true) -> "tar.gz"
                     name.endsWith(".zip", true) -> "zip"
@@ -53,7 +53,7 @@ suspend fun fetchTemurinRuntimeRelease(
             } ?: "archive",
             architecture = arch,
             operatingSystem = os,
-            sha256 = package["checksum"]?.jsonPrimitive?.contentOrNull
+            sha256 = packageFile["checksum"]?.jsonPrimitive?.contentOrNull
         )
     } finally {
         http.close()
