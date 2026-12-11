@@ -11,7 +11,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
@@ -109,6 +108,9 @@ suspend fun installAndroidRuntimePackage(
         AndroidRuntimeInstallResult(target.absolutePath, runtime.javaMajor, received)
     } catch (error: Throwable) {
         staging.deleteRecursively()
+        if (backup.exists() && !target.exists()) {
+            check(backup.renameTo(target)) { "Runtime install failed and the previous runtime could not be restored." }
+        }
         throw error
     } finally {
         archive.delete()
@@ -172,14 +174,7 @@ private suspend fun extractTarXz(archive: File, staging: File, archiveRoot: Stri
             check(output == staging.canonicalFile || isInside(staging, output)) { "Archive path escaped staging directory." }
             when {
                 entry.isDirectory -> output.mkdirs()
-                entry.isSymbolicLink -> {
-                    val link = java.nio.file.Paths.get(entry.linkName)
-                    require(!link.isAbsolute) { "Absolute runtime symlinks are not allowed." }
-                    val linkTarget = output.parentFile.toPath().resolve(link).normalize()
-                    require(linkTarget.startsWith(staging.toPath().normalize())) { "Runtime symlink escaped staging directory." }
-                    output.parentFile?.mkdirs()
-                    Files.createSymbolicLink(output.toPath(), link)
-                }
+                entry.isSymbolicLink -> error("Runtime archive contains a symbolic link; extraction stopped for safety.")
                 entry.isLink -> error("Runtime archive contains an unsupported hard link.")
                 entry.isFile -> {
                     output.parentFile?.mkdirs()
