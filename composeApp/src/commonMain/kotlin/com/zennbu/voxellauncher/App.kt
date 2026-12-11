@@ -469,7 +469,23 @@ private fun SettingsPanel(
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text("QUICK SETTINGS", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         SettingValue("Loader", "Vanilla")
+        val runtimeScope = rememberCoroutineScope()
+        var runtimeInstalling by remember { mutableStateOf(false) }
+        var runtimeMessage by remember { mutableStateOf<String?>(null) }
         SettingValue("Java runtime", detectJavaRuntime().version ?: "Not available")
+        Button(enabled = !runtimeInstalling, onClick = {
+            runtimeInstalling = true
+            runtimeMessage = "Resolving Temurin Java 21…"
+            runtimeScope.launch {
+                try {
+                    val installed = installManagedJavaRuntime(21)
+                    runtimeMessage = "Installed ${installed.version} • ${installed.executable}"
+                } catch (e: Exception) {
+                    runtimeMessage = e.message ?: "Java runtime installation failed."
+                } finally { runtimeInstalling = false }
+            }
+        }) { Text(if (runtimeInstalling) "INSTALLING JAVA 21…" else "INSTALL JAVA 21") }
+        runtimeMessage?.let { Text(it, color = Muted, fontSize = 9.sp) }
         Text("MEMORY ALLOCATION", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
         Text("Minimum: ${minimumMemoryMb.toInt()} MB", color = White, fontSize = 10.sp)
         Slider(value = minimumMemoryMb, onValueChange = { onMinimumMemoryChange(it.coerceAtMost(maximumMemoryMb)) },
