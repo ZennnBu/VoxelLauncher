@@ -180,3 +180,44 @@ suspend fun resolveActiveProfileDirectory(profilesRoot: String): String? {
     }
     return directory
 }
+
+
+/** Merges the locally generated Forge client profile into the selected Minecraft launch metadata. */
+suspend fun mergeInstalledForgeProfile(
+    base: MinecraftLaunchArguments,
+    profileDirectory: String,
+    platform: LauncherPlatform = detectLauncherPlatform()
+): MinecraftLaunchArguments {
+    val versionsDirectory = "$profileDirectory/versions"
+    val versionFolders = platformListDirectories(versionsDirectory)
+    require(versionFolders.isNotEmpty()) { "Forge installer did not create a version profile." }
+    val selected = versionFolders.firstOrNull { folder ->
+        platformDirectoryExists("$versionsDirectory/$folder") &&
+            runCatching { platformReadTextFile("$versionsDirectory/$folder/$folder.json") }.isSuccess
+    } ?: error("Forge version JSON was not found after installer execution.")
+    val root = launchArgumentJson.parseToJsonElement(
+        platformReadTextFile("$versionsDirectory/$selected/$selected.json")
+    ).jsonObject
+    val forgeMainClass = root["mainClass"]?.jsonPrimitive?.contentOrNull ?: base.mainClass
+    val libraries = root["libraries"]?.jsonArray.orEmpty().mapNotNull { element ->
+        val coordinate = element.jsonObject["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val parts = coordinate.substringBefore('@').split(":")
+        if (parts.size !in 3..4) return@mapNotNull null
+        val group = parts[0].replace('.', '/')
+        val artifact = parts[1]
+        val version = parts[2]
+        val classifier = parts.getOrNull(3)?.let { "-$it" }.orEmpty()
+        val extension = coordinate.substringAfter('@', "jar")
+        "$profileDirectory/libraries/$group/$artifact/$version/$artifact-$version$classifier.$extension"
+    }
+    val arguments = root["arguments"]?.jsonObject
+    val forgeJvm = parseArgumentSection(arguments?.get("jvm")?.jsonArray, platform)
+    val forgeGame = parseArgumentSection(arguments?.get("game")?.jsonArray, platform)
+    val legacyGame = root["minecraftArguments"]?.jsonPrimitive?.contentOrNull?.let(::splitLegacyArguments).orEmpty()
+    return base.copy(
+        mainClass = forgeMainClass,
+        jvmArguments = base.jvmArguments + forgeJvm,
+        gameArguments = base.gameArguments + forgeGame + legacyGame,
+        additionalClasspathEntries = base.additionalClasspathEntries + libraries
+    )
+}
