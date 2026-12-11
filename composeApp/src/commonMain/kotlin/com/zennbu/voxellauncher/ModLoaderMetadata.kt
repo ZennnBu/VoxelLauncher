@@ -69,7 +69,7 @@ suspend fun checkProfileLoaderCompatibility(
         val loaderId = split[0].lowercase()
         val requested = split[1]
         when (loaderId) {
-            "fabric" -> {
+            "fabric", "fabric-loader" -> {
                 val releases = fetchFabricLoaderReleases(minecraftVersion)
                 val match = releases.firstOrNull { it.version == requested }
                 val stableLatest = releases.firstOrNull { it.stable }
