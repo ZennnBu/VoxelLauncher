@@ -57,6 +57,7 @@ private val requiredLwjglRuntimeFiles = listOf(
     "lwjgl/3.4.3/natives/arm64-v8a/liblwjgl.so",
     "native/arm64-v8a/libSDL3.so",
     "native/arm64-v8a/libopenal.so",
+    "native/arm64-v8a/liboboe.so",
     "native/arm64-v8a/libshaderc.so",
     "native/arm64-v8a/libspirv-cross.so",
     "native/arm64-v8a/libjemalloc.so",
