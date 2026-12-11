@@ -28,7 +28,8 @@ suspend fun importModrinthModpack(
     val loaders=dependencies.filterKeys { it!="minecraft" }.mapNotNull { (key,value) ->
         value.jsonPrimitive.contentOrNull?.let { "$key:$it" }
     }
-    platformCreateDirectory(profile)\n    val files=manifest["files"]?.jsonArray.orEmpty()
+    platformCreateDirectory(profile)
+    val files=manifest["files"]?.jsonArray.orEmpty()
     var installed=0
     for ((index,item) in files.withIndex()) {
         val obj=item.jsonObject
