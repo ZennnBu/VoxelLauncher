@@ -12,6 +12,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +32,8 @@ private val Muted = Color(0xFF96918A)
 
 @Composable
 fun App() {
+    var minimumMemoryMb by remember { mutableStateOf(512f) }
+    var maximumMemoryMb by remember { mutableStateOf(4096f) }
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Background) {
             Row(Modifier.fillMaxSize().padding(18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -38,8 +41,9 @@ fun App() {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Header()
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        GamePanel(Modifier.weight(1f).fillMaxHeight())
-                        SettingsPanel(Modifier.width(270.dp).fillMaxHeight())
+                        GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt())
+                        SettingsPanel(Modifier.width(270.dp).fillMaxHeight(), minimumMemoryMb, maximumMemoryMb,
+                            { minimumMemoryMb = it }, { maximumMemoryMb = it })
                     }
                     Footer()
                 }
@@ -94,7 +98,7 @@ private fun Header() {
 }
 
 @Composable
-private fun GamePanel(modifier: Modifier = Modifier) {
+private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maximumMemoryMb: Int) {
     var versions by remember { mutableStateOf<List<MinecraftVersion>>(emptyList()) }
     var selectedVersion by remember { mutableStateOf<MinecraftVersion?>(null) }
     var expanded by remember { mutableStateOf(false) }
@@ -111,6 +115,9 @@ private fun GamePanel(modifier: Modifier = Modifier) {
     var installProgress by remember { mutableStateOf<DownloadProgress?>(null) }
     var installMessage by remember { mutableStateOf<String?>(null) }
     var installError by remember { mutableStateOf<String?>(null) }
+    var verificationRunning by remember { mutableStateOf(false) }
+    var verificationMessage by remember { mutableStateOf<String?>(null) }
+    var verificationError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val launcherPlatform = remember { detectLauncherPlatform() }
     val javaRuntime = remember { detectJavaRuntime() }
@@ -261,6 +268,34 @@ private fun GamePanel(modifier: Modifier = Modifier) {
             }
             installMessage?.let { Text(it, color = Gold, fontSize = 10.sp) }
             installError?.let { Text(it, color = Color(0xFFE09A83), fontSize = 10.sp) }
+            verificationMessage?.let { Text(it, color = Gold, fontSize = 10.sp) }
+            verificationError?.let { Text(it, color = Color(0xFFE09A83), fontSize = 10.sp) }
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(if (verificationRunning || installPlan == null || installMessage == null) PanelAlt else Color(0xFF282116), RoundedCornerShape(9.dp))
+                    .border(1.dp, Color(0xFF55452A), RoundedCornerShape(9.dp))
+                    .clickable(enabled = !verificationRunning && installPlan != null && installMessage != null) {
+                        val plan = installPlan ?: return@clickable
+                        verificationRunning = true
+                        verificationMessage = null
+                        verificationError = null
+                        scope.launch {
+                            try {
+                                val missing = verifyMinecraftInstallation(plan, defaultMinecraftDirectory())
+                                verificationMessage = if (missing.isEmpty()) "Verification passed: all planned files match their metadata."
+                                    else "Verification found ${missing.size} missing or invalid files."
+                            } catch (error: Exception) {
+                                verificationError = error.message ?: "Installation verification failed."
+                            } finally {
+                                verificationRunning = false
+                            }
+                        }
+                    }.padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (verificationRunning) "VERIFYING FILES..." else "VERIFY INSTALLATION",
+                    color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
             Box(
                 Modifier.fillMaxWidth()
                     .background(if (installing || installPlan == null) Color(0xFF55452A) else Gold, RoundedCornerShape(10.dp))
@@ -306,17 +341,28 @@ private fun GamePanel(modifier: Modifier = Modifier) {
                 color = if (javaCompatible) Gold else Muted,
                 fontSize = 10.sp
             )
-            Text(
-                "PLAY requires an official Microsoft account session and a compatible Java runtime. Android runtime support is not available yet.",
-                color = Muted,
-                fontSize = 9.sp
-            )
+            Box(
+                Modifier.fillMaxWidth().background(Color(0xFF30271B), RoundedCornerShape(10.dp))
+                    .border(1.dp, Color(0xFF55452A), RoundedCornerShape(10.dp)).padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("PLAY — SIGN-IN NOT CONFIGURED", color = Color(0xFFD7C6A5),
+                    fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 0.7.sp)
+            }
+            Text("Launching stays locked until official Microsoft authentication and a compatible runtime are configured. Android game launching is not supported yet.",
+                color = Muted, fontSize = 9.sp)
         }
     }
 }
 
 @Composable
-private fun SettingsPanel(modifier: Modifier = Modifier) {
+private fun SettingsPanel(
+    modifier: Modifier = Modifier,
+    minimumMemoryMb: Float,
+    maximumMemoryMb: Float,
+    onMinimumMemoryChange: (Float) -> Unit,
+    onMaximumMemoryChange: (Float) -> Unit
+) {
     var selectedRenderer by remember { mutableStateOf("Auto") }
     Column(modifier.background(Panel, RoundedCornerShape(18.dp))
         .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(15.dp),
@@ -324,7 +370,13 @@ private fun SettingsPanel(modifier: Modifier = Modifier) {
         Text("QUICK SETTINGS", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         SettingValue("Loader", "Vanilla")
         SettingValue("Java runtime", detectJavaRuntime().version ?: "Not available")
-        SettingValue("Memory", "Auto")
+        Text("MEMORY ALLOCATION", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+        Text("Minimum: ${minimumMemoryMb.toInt()} MB", color = White, fontSize = 10.sp)
+        Slider(value = minimumMemoryMb, onValueChange = { onMinimumMemoryChange(it.coerceAtMost(maximumMemoryMb)) },
+            valueRange = 512f..8192f, steps = 14)
+        Text("Maximum: ${maximumMemoryMb.toInt()} MB", color = White, fontSize = 10.sp)
+        Slider(value = maximumMemoryMb, onValueChange = { onMaximumMemoryChange(it.coerceAtLeast(minimumMemoryMb)) },
+            valueRange = 1024f..16384f, steps = 29)
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF302C26)))
         Text("GRAPHICS RENDERER", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
         Text("Choose a rendering backend", color = Muted, fontSize = 9.sp)
