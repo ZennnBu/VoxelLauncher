@@ -1,0 +1,100 @@
+package com.zennbu.voxellauncher
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.zip.ZipInputStream
+
+actual suspend fun platformDownloadFile(
+    url: String,
+    destinationPath: String,
+    expectedSha1: String?,
+    expectedSize: Long?,
+    onBytes: (Long) -> Unit
+) = withContext(Dispatchers.IO) {
+    val destination = File(destinationPath)
+    destination.parentFile?.mkdirs()
+    val temporary = File(destination.parentFile, destination.name + ".part")
+    val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 20_000
+        readTimeout = 60_000
+        instanceFollowRedirects = true
+        setRequestProperty("User-Agent", "VoxelLauncher/0.1.0")
+    }
+    try {
+        connection.connect()
+        check(connection.responseCode in 200..299) {
+            "Download failed (HTTP ${connection.responseCode}): $url"
+        }
+        var downloaded = 0L
+        connection.inputStream.use { input ->
+            FileOutputStream(temporary).use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    downloaded += count
+                    onBytes(downloaded)
+                }
+                output.fd.sync()
+            }
+        }
+        if (expectedSize != null) check(downloaded == expectedSize) {
+            "Size mismatch for ${destination.name}: expected $expectedSize, got $downloaded"
+        }
+        if (!expectedSha1.isNullOrBlank()) {
+            val digest = MessageDigest.getInstance("SHA-1")
+            val actual = temporary.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            }
+            check(actual.equals(expectedSha1, ignoreCase = true)) {
+                "SHA-1 verification failed for ${destination.name}"
+            }
+        }
+        if (destination.exists()) destination.delete()
+        check(temporary.renameTo(destination)) { "Could not finalize ${destination.name}" }
+    } catch (error: Throwable) {
+        temporary.delete()
+        throw error
+    } finally {
+        connection.disconnect()
+    }
+}
+
+actual suspend fun platformExtractZip(
+    archivePath: String,
+    destinationDirectory: String
+) = withContext(Dispatchers.IO) {
+    val root = File(destinationDirectory).canonicalFile
+    root.mkdirs()
+    ZipInputStream(File(archivePath).inputStream().buffered()).use { zip ->
+        while (true) {
+            val entry = zip.nextEntry ?: break
+            val name = entry.name.replace('\\', '/')
+            if (name.startsWith("META-INF/") || name == "META-INF") {
+                zip.closeEntry()
+                continue
+            }
+            val output = File(root, name).canonicalFile
+            check(output.path.startsWith(root.path + File.separator) || output == root) {
+                "Unsafe native archive entry: $name"
+            }
+            if (entry.isDirectory) output.mkdirs() else {
+                output.parentFile?.mkdirs()
+                output.outputStream().buffered().use { zip.copyTo(it) }
+            }
+            zip.closeEntry()
+        }
+    }
+}
