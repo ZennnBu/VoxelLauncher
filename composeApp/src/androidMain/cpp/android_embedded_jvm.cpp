@@ -171,14 +171,16 @@ void runJvm(std::string jvmPath, std::vector<std::string> vmArgs,
     }
     const jint destroyed = vm->DestroyJavaVM();
     dlclose(handle);
-    setStatus(success ? "FINISHED" :
-        (g_stopRequested ? "STOPPED" : "ERROR: Minecraft main class did not start successfully."),
-        false);
-    JVM_LOGI("Embedded JVM ended (DestroyJavaVM=%d)", destroyed);
+    bool wasStopped = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
+        wasStopped = g_stopRequested;
         g_stopRequested = false;
     }
+    setStatus(success ? "FINISHED" :
+        (wasStopped ? "STOPPED" : "ERROR: Minecraft main class did not start successfully."),
+        false);
+    JVM_LOGI("Embedded JVM ended (DestroyJavaVM=%d)", destroyed);
 }
 }
 
@@ -195,14 +197,22 @@ Java_com_zennbu_voxellauncher_AndroidEmbeddedJvm_nativeStart(
     auto appArgs = readArray(env, gameArgs);
     if (path.empty() || cp.empty() || main.empty() || work.empty() || natives.empty()) return JNI_FALSE;
 
-    std::lock_guard<std::mutex> lock(g_mutex);
-    if (g_running) return JNI_FALSE;
-    if (g_worker.joinable()) g_worker.join();
-    g_stopRequested = false;
-    g_status = "QUEUED";
-    g_running = true;
-    g_worker = std::thread(runJvm, std::move(path), std::move(vmOptions), std::move(cp),
-        std::move(main), std::move(appArgs), std::move(work), std::move(natives));
+    std::thread previous;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_running) return JNI_FALSE;
+        if (g_worker.joinable()) previous = std::move(g_worker);
+    }
+    if (previous.joinable()) previous.join();
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_running) return JNI_FALSE;
+        g_stopRequested = false;
+        g_status = "QUEUED";
+        g_running = true;
+        g_worker = std::thread(runJvm, std::move(path), std::move(vmOptions), std::move(cp),
+            std::move(main), std::move(appArgs), std::move(work), std::move(natives));
+    }
     return JNI_TRUE;
 }
 
@@ -210,19 +220,23 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_zennbu_voxellauncher_AndroidEmbeddedJvm_nativeRequestStop(JNIEnv*, jclass) {
     JavaVM* vm = nullptr;
     jobject mainThread = nullptr;
+    JNIEnv* env = nullptr;
+    bool attached = false;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_stopRequested = true;
         if (g_running) g_status = "STOP_REQUESTED";
         vm = g_vm;
-        mainThread = g_mainThread;
+        if (!vm) return;
+        if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_EDETACHED) {
+            if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+            attached = true;
+        }
+        if (g_mainThread) mainThread = env->NewLocalRef(g_mainThread);
     }
-    if (!vm || !mainThread) return;
-    JNIEnv* env = nullptr;
-    bool attached = false;
-    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_EDETACHED) {
-        if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
-        attached = true;
+    if (!mainThread) {
+        if (attached) vm->DetachCurrentThread();
+        return;
     }
     jclass threadClass = env->GetObjectClass(mainThread);
     jmethodID interrupt = threadClass ? env->GetMethodID(threadClass, "interrupt", "()V") : nullptr;
