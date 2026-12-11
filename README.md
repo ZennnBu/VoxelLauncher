@@ -133,3 +133,10 @@ Profile selection is still local management state; it does not yet switch the Mi
 - A modpack declaring Fabric or Forge cannot silently launch as Vanilla while its loader installation is still pending.
 - Android Java game launching remains unavailable. The Microsoft OAuth Client ID must be supplied by the launcher developer; no client secret is embedded.
 - The PLAY/authentication integration has not been compiled or runtime-tested in this repository yet.
+
+### Profile base-game installation and Java version matching
+- Imported Modrinth profiles record whether their required base Minecraft version has been installed in the shared Mojang game directory.
+- The Profiles screen now has an **INSTALL BASE GAME** action per profile. It resolves the exact Minecraft version from Mojang's official manifest, creates the platform-specific install plan, downloads client/libraries/assets, displays per-file progress, and records the completed base-game installation in the profile manifest.
+- Base-game files are shared in the launcher's standard versions/libraries/assets directories; profile-specific mods, resource packs, saves and configuration remain isolated in the profile game directory.
+- Settings now reads the required Java major version from the selected Minecraft version metadata and installs that matching Temurin runtime instead of always installing Java 21. Java 21 remains the fallback only while version metadata is unavailable.
+- This feature set has not been compiled or device-tested yet. Android game execution and Android-compatible native/runtime integration remain unavailable.
