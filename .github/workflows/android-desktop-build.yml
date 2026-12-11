@@ -1,4 +1,4 @@
-name: VoxelLauncher Build
+name: VoxelLauncher Android Build
 
 on:
   workflow_dispatch:
@@ -15,12 +15,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: voxel-launcher-build-${{ github.ref }}
+  group: voxel-launcher-android-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  android-and-desktop:
-    name: Android APK + Desktop compile
+  android:
+    name: Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -37,13 +37,10 @@ jobs:
         with:
           gradle-version: '8.14'
 
-      - name: Android debug APK
+      - name: Build Android debug APK
         run: gradle :composeApp:assembleDebug --stacktrace
 
-      - name: Desktop Kotlin compilation
-        run: gradle :composeApp:compileKotlinDesktop --stacktrace
-
-      - name: Upload debug APK
+      - name: Upload Android debug APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
