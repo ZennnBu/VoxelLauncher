@@ -18,3 +18,29 @@ suspend fun refreshStoredMicrosoftToken(clientId: String, accountKey: String): M
     saveMicrosoftRefreshToken(accountKey, result)
     return result
 }
+
+
+/** Completes Xbox/XSTS/Minecraft entitlement checks, then saves the rotating Microsoft refresh token. */
+suspend fun completeMicrosoftSignInAndStore(
+    microsoftToken: MicrosoftTokenResult,
+    accountKey: String
+): MinecraftAccountSession {
+    val session = exchangeMicrosoftTokenForMinecraftSession(
+        microsoftAccessToken = microsoftToken.accessToken,
+        microsoftRefreshToken = microsoftToken.refreshToken
+    )
+    saveMicrosoftRefreshToken(accountKey, microsoftToken)
+    return session
+}
+
+/** Rebuilds a verified Minecraft Java session from the OS-protected Microsoft refresh token. */
+suspend fun refreshStoredMinecraftSession(
+    clientId: String,
+    accountKey: String
+): MinecraftAccountSession {
+    val refreshed = refreshStoredMicrosoftToken(clientId, accountKey)
+    return exchangeMicrosoftTokenForMinecraftSession(
+        microsoftAccessToken = refreshed.accessToken,
+        microsoftRefreshToken = refreshed.refreshToken
+    )
+}
