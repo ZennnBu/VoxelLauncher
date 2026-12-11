@@ -81,7 +81,7 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                     installedFiles = (meta["installedFiles"]?.jsonPrimitive?.intOrNull ?: 0).coerceAtLeast(0),
                     directory = path
                 )
-            }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            }.sortedBy { it.name.lowercase() }
             val validActive = storedActive.takeIf { selected -> loaded.any { it.id == selected } }.orEmpty()
             if (validActive != storedActive) {
                 platformWriteTextFile("$root/active-profile.txt", validActive)
