@@ -647,6 +647,10 @@ private fun DeviceDiagnosticsPanel() {
             color = if (preflight.ready) Gold else Color(0xFFE0B56C), fontSize = 8.sp)
         preflight.blockers.forEach { Text("• $it", color = Color(0xFFE09A83), fontSize = 7.sp, maxLines = 2) }
         preflight.warnings.forEach { Text("• $it", color = Muted, fontSize = 7.sp, maxLines = 2) }
+        assessAndroidGraphicsBackends(info).forEach { backend ->
+            Text("${backend.backend.name}: ${if (backend.integrated) "Integrated" else "Not integrated"} — ${backend.detail}",
+                color = if (backend.selectable) Gold else Muted, fontSize = 7.sp, maxLines = 2)
+        }
         Text(info.graphicsStatus, color = Muted, fontSize = 7.sp, maxLines = 2)
     }
 }
