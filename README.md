@@ -85,3 +85,23 @@ Profile selection is still local management state; it does not yet switch the Mi
 - Fabric loader metadata can be resolved to its official profile JSON and summarized into main-class and library-coordinate data for a future installer.
 - Forge recommended/latest versions can be resolved to their official Maven installer artifact URL and coordinate.
 - These are compatibility and artifact-resolution foundations only. They do not yet download/run installers, create launch profiles, or switch the actual game launch directory.
+
+
+### Recent account and loader foundations
+- Microsoft OAuth now supports refresh-token exchange.
+- Xbox Live authentication and XSTS token exchange are implemented using the official service endpoints.
+- Minecraft Services login now verifies the Java entitlement and retrieves the authenticated Java profile before returning a launch session.
+- Imported Fabric profiles can download the official Fabric profile JSON and its declared Maven libraries into the profile.
+- Imported Forge profiles can download the officially promoted installer JAR into a profile-local folder. The installer is not executed automatically.
+- Profile manifests record loader installation status and details, and loader compatibility can be re-verified and saved.
+- The Profiles screen exposes Fabric installation, Forge installer download, and loader re-verification actions.
+- Main Minecraft download progress callbacks are dispatched back through the Compose coroutine scope before updating UI state.
+
+### Still not complete
+- Microsoft tokens are not yet stored in Android Keystore / a desktop OS credential vault; do not persist refresh tokens in plain preferences.
+- Full launch integration still needs loader profile merging, Forge installer execution in a controlled runtime, active-profile game-directory selection, and authenticated process launch.
+- Fabric installation currently stages official metadata and libraries; it does not yet produce a complete launchable Fabric version.
+- Forge installer download is implemented, but installer execution and resulting version profile import are not.
+- Android Java runtime installation, desktop Java runtime download/extraction/registration, Android-compatible native libraries, and real renderer backend integration remain pending.
+- The renderer selector remains a preference only. RAM values are included in launch argument preparation, but end-to-end process-launch verification remains pending.
+- Build and runtime testing have not been run.
