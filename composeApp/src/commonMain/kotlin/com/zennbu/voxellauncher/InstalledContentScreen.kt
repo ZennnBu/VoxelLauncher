@@ -28,8 +28,20 @@ fun InstalledContentScreen() {
     var message by remember { mutableStateOf("Installed content will appear here.") }
     var error by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
+    var activeProfileId by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    val directory = remember(category) { "${defaultMinecraftDirectory()}/${category.folder}" }
+    val baseDirectory = remember(activeProfileId) {
+        if (activeProfileId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")))
+            "${defaultMinecraftDirectory()}/profiles/$activeProfileId"
+        else defaultMinecraftDirectory()
+    }
+    val directory = remember(category, baseDirectory) { "$baseDirectory/${category.folder}" }
+
+    LaunchedEffect(Unit) {
+        activeProfileId = runCatching {
+            platformReadTextFile("${defaultMinecraftDirectory()}/profiles/active-profile.txt").trim()
+        }.getOrDefault("")
+    }
 
     fun refresh() {
         scope.launch {
@@ -50,6 +62,11 @@ fun InstalledContentScreen() {
     Column(Modifier.fillMaxSize().background(Color(0xFF141414), RoundedCornerShape(18.dp)).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("INSTALLED CONTENT", color = Color(0xFFD5A84F), fontSize = 18.sp)
+        Text(
+            if (activeProfileId.isBlank()) "Global instance • ${category.folder}/"
+            else "Active profile: $activeProfileId • ${category.folder}/",
+            color = Color(0xFF96918A), fontSize = 10.sp
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ManagedContent.entries.forEach { item ->
                 Button(onClick = { category = item }) { Text(item.title) }
