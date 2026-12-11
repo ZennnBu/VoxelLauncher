@@ -114,7 +114,7 @@ suspend fun createMinecraftInstallPlan(
             "Minecraft version metadata was empty or exceeded the 32 MB safety limit."
         }
         val root = installPlanJson.parseToJsonElement(metadataBody).jsonObject
-        val metadataId = metadataId
+        val metadataId = root["id"]?.jsonPrimitive?.contentOrNull ?: version.id
         require(metadataId == version.id) { "Mojang metadata did not match the selected Minecraft version." }
 
         fun artifact(name: String, json: JsonObject?, path: String? = null, native: Boolean = false): DownloadArtifact? {
