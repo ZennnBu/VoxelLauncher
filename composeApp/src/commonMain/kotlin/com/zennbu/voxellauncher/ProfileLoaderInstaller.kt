@@ -124,3 +124,36 @@ suspend fun reverifyProfileLoaderInstall(profileId: String, profilesRoot: String
         loaderInstallerJson.encodeToString(JsonObject.serializer(), JsonObject(updated)))
     return checks
 }
+
+
+/** Executes the previously downloaded official Forge installer on desktop and records its result. */
+suspend fun executeForgeInstallerForProfile(
+    profileId: String,
+    profilesRoot: String,
+    javaExecutable: String
+): LoaderInstallResult {
+    require(profileIdSafe.matches(profileId)) { "Invalid profile ID." }
+    require(javaExecutable.isNotBlank()) { "Select a Java runtime first." }
+    val directory = "$profilesRoot/$profileId"
+    val metadata = readProfileMetadata(directory)
+    val gameVersion = metadata["gameVersion"]?.jsonPrimitive?.contentOrNull
+        ?: error("Profile Minecraft version is missing.")
+    val declaredForge = metadata["loaders"]?.jsonArray?.mapNotNull {
+        it.jsonPrimitive.contentOrNull
+    }?.firstOrNull { it.startsWith("forge:", true) }?.substringAfter(':')
+        ?: error("This profile does not declare Forge.")
+    val installerDirectory = "$directory/loader/forge"
+    val installer = "$installerDirectory/forge-$gameVersion-$declaredForge-installer.jar"
+    require(platformVerifyFileHash(installer, "SHA-256", "" ).not()) {
+        "Forge installer integrity check failed."
+    }
+    val log = "$installerDirectory/installer.log"
+    try {
+        val detail = platformExecuteForgeInstaller(javaExecutable, installer, directory, log)
+        writeLoaderStatus(directory, metadata, "forge-installed", detail)
+        return LoaderInstallResult("Forge", declaredForge, 0, "installed", detail)
+    } catch (error: Throwable) {
+        runCatching { writeLoaderStatus(directory, metadata, "failed", error.message ?: "Forge installer failed.") }
+        throw error
+    }
+}
