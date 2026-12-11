@@ -161,11 +161,16 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                                         version, platform.targetOs, platform.architecture,
                                         includeNativeLibraries = !platform.isAndroid
                                     )
-                                    baseInstallStatus = "Downloading ${plan.plannedFileCount} base game files…"
-                                    downloadMinecraftInstallPlan(plan, defaultMinecraftDirectory()) { progress ->
-                                        baseInstallStatus = "Downloading ${progress.currentFile} • ${(progress.fraction * 100).toInt()}%"
+                                    val existingInvalid = verifyMinecraftInstallation(plan, defaultMinecraftDirectory())
+                                    if (existingInvalid.isEmpty()) {
+                                        baseInstallStatus = "Existing base game is already valid; linking it to this profile…"
+                                    } else {
+                                        baseInstallStatus = "Downloading ${plan.plannedFileCount} base game files…"
+                                        downloadMinecraftInstallPlan(plan, defaultMinecraftDirectory()) { progress ->
+                                            baseInstallStatus = "Downloading ${progress.currentFile} • ${(progress.fraction * 100).toInt()}%"
+                                        }
                                     }
-                                    baseInstallStatus = "Verifying downloaded Minecraft files…"
+                                    baseInstallStatus = "Verifying Minecraft files…"
                                     val invalid = verifyMinecraftInstallation(plan, defaultMinecraftDirectory())
                                     check(invalid.isEmpty()) { "Base game verification failed for ${invalid.size} file(s)." }
                                     val metadataPath = "${p.directory}/.voxel-profile.json"
