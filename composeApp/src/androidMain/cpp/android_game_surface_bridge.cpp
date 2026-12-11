@@ -62,8 +62,8 @@ Java_com_zennbu_voxellauncher_AndroidGameNativeBridge_nativeSurfaceSize(JNIEnv* 
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_zennbu_voxellauncher_AndroidGameNativeBridge_nativeQueuePointer(
-    JNIEnv*, jclass, jint action, jfloat x, jfloat y, jint pointerId) {
-    enqueue(GameInputEvent{1, action, pointerId, 0, x, y});
+    JNIEnv*, jclass, jint action, jfloat x, jfloat y, jint pointerId, jint button) {
+    enqueue(GameInputEvent{1, action, pointerId, button, x, y});
 }
 
 extern "C" JNIEXPORT void JNICALL
