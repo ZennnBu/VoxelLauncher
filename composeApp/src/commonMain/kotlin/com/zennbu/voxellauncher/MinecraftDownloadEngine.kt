@@ -77,4 +77,5 @@ suspend fun downloadMinecraftInstallPlan(
 expect suspend fun platformReadTextFile(path: String): String
 expect suspend fun platformCopyDirectory(sourcePath: String, destinationPath: String)
 expect suspend fun platformVerifyFileHash(path: String, algorithm: String, expectedHash: String): Boolean
-\nexpect suspend fun platformCreateDirectory(path: String)\n
+
+expect suspend fun platformCreateDirectory(path: String)
