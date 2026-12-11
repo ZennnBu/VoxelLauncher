@@ -144,9 +144,6 @@ suspend fun executeForgeInstallerForProfile(
         ?: error("This profile does not declare Forge.")
     val installerDirectory = "$directory/loader/forge"
     val installer = "$installerDirectory/forge-$gameVersion-$declaredForge-installer.jar"
-    require(platformVerifyFileHash(installer, "SHA-256", "" ).not()) {
-        "Forge installer integrity check failed."
-    }
     val log = "$installerDirectory/installer.log"
     try {
         val detail = platformExecuteForgeInstaller(javaExecutable, installer, directory, log)
