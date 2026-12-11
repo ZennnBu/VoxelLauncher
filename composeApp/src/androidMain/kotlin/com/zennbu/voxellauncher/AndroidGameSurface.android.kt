@@ -105,7 +105,12 @@ fun AndroidGameSurface(
                             } else {
                                 KeyCodes.GLFW_PRESS
                             }
-                            GLFW.sendRawKeyEvent(keyCode, state, event.metaState, event.unicodeChar.toChar())
+                            val handled = GLFW.sendRawKeyEvent(
+                                keyCode, state, event.metaState, event.unicodeChar.toChar()
+                            )
+                            if (!handled && state == KeyCodes.GLFW_PRESS && event.unicodeChar != 0) {
+                                GLFW.sendBulkUnicodeEvent(event.unicodeChar.toChar().toString(), event.metaState)
+                            }
                         }
                         KeyEvent.ACTION_MULTIPLE -> {
                             val typed = event.characters
