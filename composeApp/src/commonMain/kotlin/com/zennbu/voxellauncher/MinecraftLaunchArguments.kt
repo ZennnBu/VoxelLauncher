@@ -11,7 +11,8 @@ data class MinecraftLaunchArguments(
     val mainClass: String,
     val jvmArguments: List<String>,
     val gameArguments: List<String>,
-    val usesModernArgumentFormat: Boolean
+    val usesModernArgumentFormat: Boolean,
+    val additionalClasspathEntries: List<String> = emptyList()
 )
 
 private val launchArgumentJson = Json { ignoreUnknownKeys = true }
@@ -129,4 +130,53 @@ suspend fun fetchMinecraftLaunchArguments(
     } finally {
         http.close()
     }
+}
+
+
+/** Merges the official Fabric profile's entry point, JVM/game arguments and downloaded libraries. */
+suspend fun mergeInstalledFabricProfile(
+    base: MinecraftLaunchArguments,
+    profileDirectory: String,
+    platform: LauncherPlatform = detectLauncherPlatform()
+): MinecraftLaunchArguments {
+    val profilePath = "$profileDirectory/loader/fabric/fabric-profile.json"
+    val root = launchArgumentJson.parseToJsonElement(platformReadTextFile(profilePath)).jsonObject
+    val fabricMainClass = root["mainClass"]?.jsonPrimitive?.contentOrNull
+        ?: error("Installed Fabric profile has no main class.")
+    val libraries = root["libraries"]?.jsonArray.orEmpty().mapNotNull { element ->
+        val library = element.jsonObject
+        val coordinate = library["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+        val parts = coordinate.substringBefore('@').split(":")
+        if (parts.size !in 3..4) return@mapNotNull null
+        val group = parts[0].replace('.', '/')
+        val artifact = parts[1]
+        val version = parts[2]
+        val classifier = parts.getOrNull(3)?.let { "-$it" }.orEmpty()
+        val extension = coordinate.substringAfter('@', "jar")
+        "$profileDirectory/libraries/$group/$artifact/$version/$artifact-$version$classifier.$extension"
+    }
+    val args = root["arguments"]?.jsonObject
+    val fabricJvm = parseArgumentSection(args?.get("jvm")?.jsonArray, platform)
+    val fabricGame = parseArgumentSection(args?.get("game")?.jsonArray, platform)
+    return base.copy(
+        mainClass = fabricMainClass,
+        jvmArguments = base.jvmArguments + fabricJvm,
+        gameArguments = base.gameArguments + fabricGame,
+        additionalClasspathEntries = base.additionalClasspathEntries + libraries
+    )
+}
+
+/** Resolves the selected profile's isolated game directory, falling back to the global instance. */
+suspend fun resolveActiveProfileDirectory(profilesRoot: String): String? {
+    val id = runCatching { platformReadTextFile("$profilesRoot/active-profile.txt").trim() }.getOrDefault("")
+    if (!id.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}"))) return null
+    val directory = "$profilesRoot/$id"
+    if (!platformDirectoryExists(directory)) return null
+    val manifest = launchArgumentJson.parseToJsonElement(
+        platformReadTextFile("$directory/.voxel-profile.json")
+    ).jsonObject
+    require(manifest["profileId"]?.jsonPrimitive?.contentOrNull == id) {
+        "Active profile manifest does not match the selected profile."
+    }
+    return directory
 }
