@@ -82,7 +82,9 @@ fun ModrinthLibraryScreen(type: ModrinthContentType) {
                                 try {
                                     if(type==ModrinthContentType.MODPACK) {
                                         val archive=downloadModrinthModpack(file,defaultMinecraftDirectory())
-                                        val profileId=(project.slug.ifBlank { project.id }).replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                        val baseId=(project.slug.ifBlank { project.id }).replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                        val versionId=version.versionNumber.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                        val profileId="${baseId.take(36)}-${versionId.take(24)}"
                                         val imported=importModrinthModpack(
                                             archivePath=archive,
                                             profileId=profileId,
@@ -124,7 +126,7 @@ fun ModrinthLibraryScreen(type: ModrinthContentType) {
             }
         }
         if(type==ModrinthContentType.MODPACK) {
-            Text("Install creates an isolated profile folder, downloads indexed dependencies, verifies SHA-512 hashes, and applies overrides. Selecting this profile for launch still needs launcher instance-selection integration.",
+            Text("Install creates an isolated profile folder, verifies indexed files, applies overrides, and registers it in Profiles. Profile launching is not yet enabled.",
                 color=Color(0xFF96918A),fontSize=9.sp)
         }
     }
