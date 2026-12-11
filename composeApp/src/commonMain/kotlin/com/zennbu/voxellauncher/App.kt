@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.*
 
 private val Background = Color(0xFF090909)
 private val Panel = Color(0xFF141414)
@@ -252,7 +253,16 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
             errorMessage = null
             try {
                 versions = fetchMinecraftVersions()
-                if (selectedVersion == null) selectedVersion = versions.firstOrNull { it.type == "release" }
+                if (selectedVersion == null) {
+                    val activeProfileVersion = runCatching {
+                        val profile = resolveActiveProfileDirectory("${defaultMinecraftDirectory()}/profiles")
+                            ?: return@runCatching null
+                        Json.parseToJsonElement(platformReadTextFile("$profile/.voxel-profile.json"))
+                            .jsonObject["gameVersion"]?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    selectedVersion = versions.firstOrNull { it.id == activeProfileVersion }
+                        ?: versions.firstOrNull { it.type == "release" }
+                }
             } catch (_: Exception) {
                 errorMessage = "Could not load Mojang version list. Check internet and retry."
             } finally {
