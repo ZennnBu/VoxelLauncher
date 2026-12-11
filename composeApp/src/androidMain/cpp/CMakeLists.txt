@@ -4,6 +4,7 @@ project(voxel_android_bridge LANGUAGES C CXX)
 add_library(tessera_bridge SHARED
     voxel_android_bridge.cpp
     android_embedded_jvm.cpp
+    android_game_surface_bridge.cpp
 )
 
 target_compile_features(tessera_bridge PRIVATE cxx_std_17)
