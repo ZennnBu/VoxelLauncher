@@ -580,6 +580,7 @@ private fun SettingsPanel(
         RendererOption("Freedreno", "Mesa desktop OpenGL • Adreno", selectedRenderer == "Freedreno") { onRendererChange("Freedreno") }
         RendererOption("Zink", "OpenGL over Vulkan • compatible GPUs", selectedRenderer == "Zink") { onRendererChange("Zink") }
         RendererOption("Turnip", "Vulkan driver • supported Adreno", selectedRenderer == "Turnip") { onRendererChange("Turnip") }
+        DeviceDiagnosticsPanel()
         Spacer(Modifier.weight(1f))
         Text("Renderer selection is a UI preference only. Native graphics backends are not integrated yet.",
             color = Muted, fontSize = 9.sp)
@@ -614,5 +615,30 @@ private fun Footer() {
         horizontalArrangement = Arrangement.SpaceBetween) {
         Text("MINECRAFT JAVA EDITION", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
         Text("Independent launcher • Not affiliated with Mojang or Microsoft", color = Muted, fontSize = 9.sp)
+    }
+}
+
+
+@Composable
+private fun DeviceDiagnosticsPanel() {
+    val info = remember { readLauncherDeviceDiagnostics() }
+    Column(
+        Modifier.fillMaxWidth().background(PanelAlt, RoundedCornerShape(9.dp))
+            .border(1.dp, Color(0xFF3A3327), RoundedCornerShape(9.dp)).padding(9.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("DEVICE COMPATIBILITY", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(info.device, color = White, fontSize = 9.sp, maxLines = 1)
+        Text("${info.operatingSystem} • ${info.primaryArchitecture}${info.apiLevel?.let { " • API $it" } ?: ""}",
+            color = Muted, fontSize = 8.sp)
+        Text("ABIs: ${info.supportedAbis.joinToString().ifBlank { "Unknown" }}",
+            color = Muted, fontSize = 8.sp, maxLines = 2)
+        Text("RAM: ${info.availableMemoryMb} MB available / ${info.totalMemoryMb} MB total",
+            color = Muted, fontSize = 8.sp)
+        Text("Free storage: ${info.freeStorageMb} MB", color = Muted, fontSize = 8.sp)
+        Text("Game files: ${info.appDataDirectory}", color = Muted, fontSize = 7.sp, maxLines = 1)
+        Text(if (info.javaLaunchSupported) "Java launch: desktop process supported" else "Java launch: Android runtime integration pending",
+            color = if (info.javaLaunchSupported) Gold else Color(0xFFE0B56C), fontSize = 8.sp)
+        Text(info.graphicsStatus, color = Muted, fontSize = 7.sp, maxLines = 2)
     }
 }
