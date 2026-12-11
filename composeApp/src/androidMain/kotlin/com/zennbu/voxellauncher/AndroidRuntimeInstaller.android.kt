@@ -25,7 +25,7 @@ suspend fun installAndroidRuntimePackage(
     runtime: AndroidRuntimePackage,
     deviceArchitecture: String,
     requiredJavaMajor: Int?,
-    onProgress: (Long, Long) -> Unit = {}
+    onProgress: (Long, Long) -> Unit = { _, _ -> }
 ): AndroidRuntimeInstallResult = withContext(Dispatchers.IO) {
     val packageCheck = validateAndroidRuntimePackage(runtime, deviceArchitecture, requiredJavaMajor)
     require(packageCheck.accepted) { packageCheck.reasons.joinToString(" ") }
