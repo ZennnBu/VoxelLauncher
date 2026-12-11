@@ -87,6 +87,7 @@ fun App() {
                             accountSession, accountStatus, { session -> accountSession = session; accountStatus = session?.let { "Signed in as ${it.username}" } ?: "Signed out" }
                         )
                         "Versions" -> VersionBrowserScreen(Modifier.weight(1f).fillMaxWidth())
+                        "Runtime Manager" -> AndroidRuntimeManagerPanel(Modifier.weight(1f).fillMaxWidth())
                         "Settings" -> SettingsPanel(
                             Modifier.weight(1f).fillMaxWidth(),
                             minimumMemoryMb, maximumMemoryMb,
@@ -187,6 +188,7 @@ private fun Sidebar(selectedSection: String, onSelect: (String) -> Unit) {
                 NavItem("Profiles", selectedSection == "Profiles") { onSelect("Profiles") }
                 NavItem("Account", selectedSection == "Account") { onSelect("Account") }
                 NavItem("Versions", selectedSection == "Versions") { onSelect("Versions") }
+                NavItem("Runtime Manager", selectedSection == "Runtime Manager") { onSelect("Runtime Manager") }
                 NavItem("Settings", selectedSection == "Settings") { onSelect("Settings") }
             }
         }
