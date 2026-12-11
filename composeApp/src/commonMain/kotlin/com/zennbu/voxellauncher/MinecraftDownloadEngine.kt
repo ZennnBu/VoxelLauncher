@@ -91,3 +91,7 @@ expect suspend fun platformDeleteFile(path: String)
 expect suspend fun platformDirectoryExists(path: String): Boolean
 expect suspend fun platformRenameDirectory(sourcePath: String, destinationPath: String)
 expect suspend fun platformDeleteDirectory(path: String)
+
+/** Profile-manager filesystem operations. */
+expect suspend fun platformListDirectories(directoryPath: String): List<String>
+expect suspend fun platformWriteTextFile(path: String, contents: String)
