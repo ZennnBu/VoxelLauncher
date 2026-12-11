@@ -28,6 +28,7 @@ kotlin {
 }
 
 android {
+    sourceSets.getByName("main").java.srcDir("src/androidMain/java")
     namespace = "com.zennbu.voxellauncher"
     compileSdk = 35
     ndkVersion = "27.2.12479018"
