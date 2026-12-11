@@ -121,6 +121,8 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(profiles, key = { it.id }) { p ->
+                var loaderCheckText by remember(p.id) { mutableStateOf("Loader compatibility not checked") }
+                var checkingLoader by remember(p.id) { mutableStateOf(false) }
                 Column(
                     Modifier.fillMaxWidth().background(Color(0xFF1B1A18), RoundedCornerShape(10.dp)).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -133,6 +135,7 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                                 color = Color(0xFF96918A), fontSize = 9.sp
                             )
                             Text(p.id, color = Color(0xFF77716A), fontSize = 8.sp)
+                            Text("Isolated folders: mods • resourcepacks • saves • config", color = Color(0xFF77716A), fontSize = 8.sp)
                         }
                         Text(
                             if (active == p.id) "ACTIVE" else "PROFILE",
@@ -140,7 +143,22 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                             fontSize = 9.sp
                         )
                     }
+                    Text(loaderCheckText, color = if (loaderCheckText.startsWith("Compatible")) Color(0xFFD5A84F) else Color(0xFF96918A), fontSize = 8.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Button(enabled = !busy && !checkingLoader, onClick = {
+                            scope.launch {
+                                checkingLoader = true
+                                loaderCheckText = "Checking official loader metadata…"
+                                try {
+                                    val checks = checkProfileLoaderCompatibility(p.gameVersion, p.loaders)
+                                    val failed = checks.filterNot { it.compatible }
+                                    loaderCheckText = if (failed.isEmpty()) "Compatible • " + checks.joinToString { it.detail }
+                                        else "Not compatible • " + failed.joinToString { it.detail }
+                                } catch (e: Exception) {
+                                    loaderCheckText = "Check failed • ${e.message ?: "metadata unavailable"}"
+                                } finally { checkingLoader = false }
+                            }
+                        }) { Text(if (checkingLoader) "CHECKING…" else "CHECK LOADER") }
                         Button(enabled = !busy && active != p.id, onClick = {
                             scope.launch {
                                 busy = true
