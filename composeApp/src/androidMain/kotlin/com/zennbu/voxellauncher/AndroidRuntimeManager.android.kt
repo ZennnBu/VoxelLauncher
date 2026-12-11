@@ -153,6 +153,8 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
             color = Color(0xFFF4F1EA), fontSize = 10.sp)
         Text("Upstream: Aotium BuildNatives4Android • GPL-3.0-or-later • ARM64 only",
             color = Color(0xFF96918A), fontSize = 9.sp)
+        Text("Upstream runtime is documented for Minecraft 26.3. Other game versions, including 26.4, are not yet verified.",
+            color = Color(0xFFE0B56C), fontSize = 9.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 enabled = !busy && !lwjglBusy && arm64,
