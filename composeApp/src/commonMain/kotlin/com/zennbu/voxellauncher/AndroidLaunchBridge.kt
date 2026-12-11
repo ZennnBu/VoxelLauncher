@@ -7,6 +7,7 @@ data class AndroidJvmLaunchRequest(
     val mainClass: String,
     val gameArguments: List<String>,
     val libraryDirectory: String,
+    val classpath: String,
     val nativesDirectory: String,
     val runtimeStartupValidated: Boolean,
     val nativeCompatibility: NativeCompatibilityReport
