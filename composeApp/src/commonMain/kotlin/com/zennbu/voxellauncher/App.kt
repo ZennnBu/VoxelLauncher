@@ -45,6 +45,12 @@ fun App() {
                         "Mods" -> ModrinthLibraryScreen(ModrinthContentType.MOD)
                         "Modpacks" -> ModrinthLibraryScreen(ModrinthContentType.MODPACK)
                         "Resource Packs" -> ModrinthLibraryScreen(ModrinthContentType.RESOURCE_PACK)
+                        "Versions" -> VersionBrowserScreen()
+                        "Settings" -> SettingsPanel(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            minimumMemoryMb, maximumMemoryMb,
+                            { minimumMemoryMb = it }, { maximumMemoryMb = it }
+                        )
                         else -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt())
                             SettingsPanel(Modifier.width(270.dp).fillMaxHeight(), minimumMemoryMb, maximumMemoryMb,
