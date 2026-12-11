@@ -259,7 +259,7 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
         if (current != null) {
             planLoading = true
             try {
-                installPlan = createMinecraftInstallPlan(current, launcherPlatform.targetOs, launcherPlatform.architecture)
+                installPlan = createMinecraftInstallPlan(current, launcherPlatform.targetOs, launcherPlatform.architecture, includeNativeLibraries = !launcherPlatform.isAndroid)
                 launchArguments = fetchMinecraftLaunchArguments(current, launcherPlatform)
             } catch (_: Exception) {
                 planError = true
