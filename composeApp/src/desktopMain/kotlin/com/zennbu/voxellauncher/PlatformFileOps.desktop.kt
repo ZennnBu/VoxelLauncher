@@ -136,3 +136,24 @@ actual suspend fun platformCreateDirectory(path: String) = withContext(Dispatche
     val directory = File(path).canonicalFile
     check(directory.mkdirs() || directory.isDirectory) { "Could not create profile directory" }
 }
+
+
+actual suspend fun platformListFiles(directoryPath: String): List<String> = withContext(Dispatchers.IO) {
+    val directory = File(directoryPath).canonicalFile
+    if (!directory.exists()) return@withContext emptyList()
+    check(directory.isDirectory) { "Content path is not a directory" }
+    directory.listFiles()?.filter { it.isFile }?.map { it.name } ?: emptyList()
+}
+
+actual suspend fun platformRenameFile(sourcePath: String, destinationPath: String) = withContext(Dispatchers.IO) {
+    val source = File(sourcePath).canonicalFile
+    val destination = File(destinationPath).canonicalFile
+    check(source.isFile && !destination.exists()) { "Source missing or destination already exists" }
+    destination.parentFile?.mkdirs()
+    check(source.renameTo(destination)) { "Could not rename content file" }
+}
+
+actual suspend fun platformDeleteFile(path: String) = withContext(Dispatchers.IO) {
+    val target = File(path).canonicalFile
+    check(target.isFile && target.delete()) { "Could not remove content file" }
+}
