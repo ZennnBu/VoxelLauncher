@@ -200,7 +200,7 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
         lwjglError?.let { Text(it.take(1200), color = Color(0xFFE09A83), fontSize = 9.sp) }
         lwjglPath?.let { Text("Installed: $it", color = Color(0xFF96918A), fontSize = 8.sp) }
         Text(
-            "This installs verified Java bindings and native libraries only. It does not enable PLAY: the Android SDL Activity host, input JNI bridge, real OpenAL context test and Minecraft Surface/Vulkan lifecycle are still required.",
+            "This installs verified Java bindings and native libraries. SDL3 Activity, Vulkan swapchain and OpenAL playback smoke tests are now available below. Minecraft still needs the embedded game JVM and its LWJGL window/input lifecycle connected before PLAY can be enabled.",
             color = Color(0xFF96918A), fontSize = 9.sp
         )
         Spacer(Modifier.height(10.dp))
