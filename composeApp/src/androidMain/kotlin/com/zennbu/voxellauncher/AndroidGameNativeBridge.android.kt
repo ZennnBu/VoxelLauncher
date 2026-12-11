@@ -15,7 +15,7 @@ object AndroidGameNativeBridge {
     @JvmStatic private external fun nativeAttachSurface(surface: Surface): Boolean
     @JvmStatic private external fun nativeDetachSurface()
     @JvmStatic private external fun nativeSurfaceSize(): IntArray
-    @JvmStatic private external fun nativeQueuePointer(action: Int, x: Float, y: Float, pointerId: Int)
+    @JvmStatic private external fun nativeQueuePointer(action: Int, x: Float, y: Float, pointerId: Int, button: Int)
     @JvmStatic private external fun nativeQueueKey(keyCode: Int, action: Int, unicodeChar: Int)
     @JvmStatic private external fun nativeQueueScroll(horizontal: Float, vertical: Float)
     @JvmStatic private external fun nativePollInputEvent(): LongArray?
@@ -27,8 +27,8 @@ object AndroidGameNativeBridge {
         return (size.getOrElse(0) { 0 }) to (size.getOrElse(1) { 0 })
     }
 
-    fun pointer(action: Int, x: Float, y: Float, pointerId: Int) =
-        nativeQueuePointer(action, x, y, pointerId)
+    fun pointer(action: Int, x: Float, y: Float, pointerId: Int, button: Int = 0) =
+        nativeQueuePointer(action, x, y, pointerId, button)
 
     fun key(keyCode: Int, action: Int, unicodeChar: Int) =
         nativeQueueKey(keyCode, action, unicodeChar)
