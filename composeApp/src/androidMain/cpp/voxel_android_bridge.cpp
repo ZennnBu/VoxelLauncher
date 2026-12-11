@@ -368,6 +368,41 @@ std::string openAlPlayback(const std::string& directory) {
 }
 }
 
+extern "C" __attribute__((visibility("default"))) bool voxelBridgeAttachWindow(ANativeWindow* window) {
+    if (!window) return false;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    ANativeWindow_acquire(window);
+    if (g_window) ANativeWindow_release(g_window);
+    g_window = window;
+    const bool ok = initializeVulkan(g_window);
+    if (!ok) destroyVulkan();
+    return ok;
+}
+
+extern "C" __attribute__((visibility("default"))) bool voxelBridgeRenderNativeWindow() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return renderVulkanFrame();
+}
+
+extern "C" __attribute__((visibility("default"))) void voxelBridgeDetachWindow() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    destroyVulkan();
+    if (g_window) ANativeWindow_release(g_window);
+    g_window = nullptr;
+}
+
+extern "C" __attribute__((visibility("default"))) void voxelBridgeSetGrabbing(bool enabled) {
+    using GetMouseFocus = void* (*)();
+    using SetMouseGrab = bool (*)(void*, bool);
+    using SetRelativeMode = bool (*)(void*, bool);
+    auto getFocus = reinterpret_cast<GetMouseFocus>(dlsym(RTLD_DEFAULT, "SDL_GetMouseFocus"));
+    auto setGrab = reinterpret_cast<SetMouseGrab>(dlsym(RTLD_DEFAULT, "SDL_SetWindowMouseGrab"));
+    auto setRelative = reinterpret_cast<SetRelativeMode>(dlsym(RTLD_DEFAULT, "SDL_SetWindowRelativeMouseMode"));
+    void* window = getFocus ? getFocus() : nullptr;
+    if (window && setGrab) setGrab(window, enabled);
+    if (window && setRelative) setRelative(window, enabled);
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_zennbu_voxellauncher_AndroidNativeBridge_nativeSetSurface(JNIEnv* env, jclass, jobject surface) {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -406,7 +441,6 @@ Java_com_zennbu_voxellauncher_AndroidNativeBridge_nativeOpenAlPlaybackTest(JNIEn
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_org_lwjgl_glfw_CallbackBridge_nativeSetGrabbing(JNIEnv*, jclass, jboolean) {
-    // SDLActivity owns pointer capture on Android. This compatibility entry point
-    // prevents the LWJGL callback class from failing to resolve its native method.
+Java_org_lwjgl_glfw_CallbackBridge_nativeSetGrabbing(JNIEnv*, jclass, jboolean enabled) {
+    voxelBridgeSetGrabbing(enabled == JNI_TRUE);
 }
