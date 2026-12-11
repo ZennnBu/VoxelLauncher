@@ -37,7 +37,8 @@ suspend fun launchInstalledMinecraft(
     metadata: MinecraftLaunchArguments,
     plan: MinecraftInstallPlan,
     options: MinecraftLaunchOptions,
-    account: MinecraftAccountSession
+    account: MinecraftAccountSession,
+    profileDirectory: String? = null
 ): MinecraftLaunchResult {
     if (!isJavaRuntimeCompatible(runtime, requiredJavaMajor)) {
         return MinecraftLaunchResult(false, "A compatible Java runtime is required.")
@@ -52,12 +53,24 @@ suspend fun launchInstalledMinecraft(
     }
 
     val separator = if (detectLauncherPlatform().targetOs == MinecraftTargetOs.WINDOWS) ";" else ":"
+    val gameDirectory = profileDirectory ?: options.workingDirectory
+    if (profileDirectory != null) {
+        require(platformDirectoryExists(profileDirectory)) { "Selected profile directory does not exist." }
+    }
+    val selectedMetadata = if (profileDirectory != null) {
+        val manifest = kotlinx.serialization.json.Json.parseToJsonElement(
+            platformReadTextFile("$profileDirectory/.voxel-profile.json")
+        ).jsonObject
+        if (manifest["loaderInstallStatus"]?.jsonPrimitive?.contentOrNull == "fabric-installed") {
+            mergeInstalledFabricProfile(metadata, profileDirectory)
+        } else metadata
+    } else metadata
     val clientPath = "${options.workingDirectory}/versions/${plan.versionId}/${plan.versionId}.jar"
     val prepared = prepareMinecraftLaunch(
-        metadata,
+        selectedMetadata,
         plan,
         MinecraftLaunchContext(
-            gameDirectory = options.workingDirectory,
+            gameDirectory = gameDirectory,
             assetsDirectory = "${options.workingDirectory}/assets",
             librariesDirectory = "${options.workingDirectory}/libraries",
             nativesDirectory = "${options.workingDirectory}/versions/${plan.versionId}/natives",
@@ -69,7 +82,9 @@ suspend fun launchInstalledMinecraft(
             userType = account.userType,
             clientId = account.clientId,
             xuid = account.xuid
-        )
+        ),
+        minimumMemoryMb = options.minimumMemoryMb,
+        maximumMemoryMb = options.maximumMemoryMb
     )
     if (prepared.unresolvedPlaceholders.isNotEmpty()) {
         return MinecraftLaunchResult(
@@ -87,7 +102,7 @@ suspend fun launchInstalledMinecraft(
     }
     val command = jvm + prepared.mainClass + prepared.gameArguments
     return try {
-        val detail = platformStartMinecraft(executable, command, options.workingDirectory)
+        val detail = platformStartMinecraft(executable, command, gameDirectory)
         MinecraftLaunchResult(true, detail)
     } catch (error: Exception) {
         MinecraftLaunchResult(false, error.message ?: "Could not start Minecraft.")
