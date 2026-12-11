@@ -8,7 +8,7 @@ data class MinecraftLaunchOptions(
     val workingDirectory: String
 ) {
     init {
-        require(minimumMemoryMb >= 256) { "Minimum memory must be at least 256 MB" }
+        require(minimumMemoryMb >= 512) { "Minimum memory must be at least 512 MB" }
         require(maximumMemoryMb >= minimumMemoryMb) { "Maximum memory must be >= minimum memory" }
     }
 }
@@ -95,6 +95,11 @@ suspend fun launchInstalledMinecraft(
             false,
             "Missing launch values: ${prepared.unresolvedPlaceholders.joinToString()}"
         )
+    }
+    val expectedMin = "-Xms${options.minimumMemoryMb}M"
+    val expectedMax = "-Xmx${options.maximumMemoryMb}M"
+    if (expectedMin !in prepared.jvmArguments || expectedMax !in prepared.jvmArguments) {
+        return MinecraftLaunchResult(false, "RAM allocation did not match the selected launcher settings.")
     }
 
     val jvm = prepared.jvmArguments.toMutableList()
