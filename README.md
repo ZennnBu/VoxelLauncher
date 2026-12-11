@@ -76,3 +76,12 @@ The imported Modrinth profile manager now:
 - Requires an explicit confirmation step before deleting a profile and its contents.
 
 Profile selection is still local management state; it does not yet switch the Minecraft launch directory or install the pack's Fabric/Forge loader.
+
+
+### Loader compatibility and profile isolation
+- Imported profiles now receive separate `mods`, `resourcepacks`, `saves`, `config`, and `screenshots` folders inside their own profile directory.
+- The profile manifest records the game directory and the profile-specific content folders.
+- The Profiles page can check each declared Fabric/Forge dependency against official Fabric loader metadata or Forge recommended/latest promotions.
+- Fabric loader metadata can be resolved to its official profile JSON and summarized into main-class and library-coordinate data for a future installer.
+- Forge recommended/latest versions can be resolved to their official Maven installer artifact URL and coordinate.
+- These are compatibility and artifact-resolution foundations only. They do not yet download/run installers, create launch profiles, or switch the actual game launch directory.
