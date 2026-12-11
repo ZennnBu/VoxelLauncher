@@ -34,16 +34,22 @@ private val Muted = Color(0xFF96918A)
 fun App() {
     var minimumMemoryMb by remember { mutableStateOf(512f) }
     var maximumMemoryMb by remember { mutableStateOf(4096f) }
+    var selectedSection by remember { mutableStateOf("Overview") }
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Background) {
             Row(Modifier.fillMaxSize().padding(18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Sidebar()
+                Sidebar(selectedSection) { selectedSection = it }
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Header()
-                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt())
-                        SettingsPanel(Modifier.width(270.dp).fillMaxHeight(), minimumMemoryMb, maximumMemoryMb,
-                            { minimumMemoryMb = it }, { maximumMemoryMb = it })
+                    when (selectedSection) {
+                        "Mods" -> ModrinthLibraryScreen(ModrinthContentType.MOD)
+                        "Modpacks" -> ModrinthLibraryScreen(ModrinthContentType.MODPACK)
+                        "Resource Packs" -> ModrinthLibraryScreen(ModrinthContentType.RESOURCE_PACK)
+                        else -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt())
+                            SettingsPanel(Modifier.width(270.dp).fillMaxHeight(), minimumMemoryMb, maximumMemoryMb,
+                                { minimumMemoryMb = it }, { maximumMemoryMb = it })
+                        }
                     }
                     Footer()
                 }
@@ -53,7 +59,7 @@ fun App() {
 }
 
 @Composable
-private fun Sidebar() {
+private fun Sidebar(selectedSection: String, onSelect: (String) -> Unit) {
     Column(Modifier.width(190.dp).fillMaxHeight().background(Panel, RoundedCornerShape(18.dp))
         .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(18.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
@@ -63,9 +69,12 @@ private fun Sidebar() {
                 Text("JAVA LAUNCHER", color = Muted, fontSize = 9.sp, letterSpacing = 2.sp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                NavItem("Overview", true)
-                NavItem("Versions")
-                NavItem("Settings")
+                NavItem("Overview", selectedSection == "Overview") { onSelect("Overview") }
+                NavItem("Mods", selectedSection == "Mods") { onSelect("Mods") }
+                NavItem("Modpacks", selectedSection == "Modpacks") { onSelect("Modpacks") }
+                NavItem("Resource Packs", selectedSection == "Resource Packs") { onSelect("Resource Packs") }
+                NavItem("Versions", selectedSection == "Versions") { onSelect("Versions") }
+                NavItem("Settings", selectedSection == "Settings") { onSelect("Settings") }
             }
         }
         Text("JAVA EDITION", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
@@ -73,9 +82,9 @@ private fun Sidebar() {
 }
 
 @Composable
-private fun NavItem(label: String, selected: Boolean = false) {
+private fun NavItem(label: String, selected: Boolean = false, onClick: () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().background(if (selected) PanelAlt else Color.Transparent, RoundedCornerShape(10.dp))
-        .padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selected) {
             Box(Modifier.width(3.dp).height(17.dp).background(Gold, RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(9.dp))
