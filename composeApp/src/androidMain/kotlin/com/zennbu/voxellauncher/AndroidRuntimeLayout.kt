@@ -64,6 +64,7 @@ internal fun markAndroidRuntimeValidated(layout: AndroidRuntimeLayout, javaMajor
         "releaseSha256=${releaseDigest(layout.releaseFile)}"
     ).joinToString("\n", postfix = "\n")
     temporary.writeText(content)
+    marker.delete()
     check(temporary.renameTo(marker)) { "Could not save Android runtime validation status." }
 }
 
