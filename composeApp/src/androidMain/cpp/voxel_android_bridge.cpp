@@ -4,6 +4,7 @@
 #include <android/log.h>
 #include <vulkan/vulkan.h>
 #include <dlfcn.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
