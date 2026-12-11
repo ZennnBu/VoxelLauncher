@@ -4,21 +4,23 @@ import java.io.File
 
 actual fun detectJavaRuntime(): JavaRuntimeInfo {
     val root = VoxelLauncherApplication.context.filesDir
-    val candidates = File(root, "runtimes").listFiles()?.filter { it.isDirectory }.orEmpty()
-    val valid = candidates.firstOrNull { directory ->
-        inspectAndroidRuntimeLayout(directory).complete
-    }
+    val runtimesRoot = File(root, "runtimes")
+    val candidates = runtimesRoot.listFiles()?.filter { it.isDirectory }.orEmpty()
+    val valid = candidates
+        .map(::inspectAndroidRuntimeLayout)
+        .filter { isAndroidRuntimeValidated(it) }
+        .maxByOrNull { androidRuntimeMajor(it) ?: 0 }
+
     if (valid != null) {
-        val release = runCatching { File(valid, "release").readText() }.getOrDefault("")
+        val release = runCatching { valid.releaseFile.readText() }.getOrDefault("")
         val version = Regex("""JAVA_VERSION="([^"]+)"""").find(release)?.groupValues?.getOrNull(1)
-        val major = version?.removePrefix("1.")?.substringBefore('.')?.toIntOrNull()
-            ?: version?.substringBefore('.')?.toIntOrNull()
+        val major = androidRuntimeMajor(valid)
         return JavaRuntimeInfo(
-            available = false,
+            available = true,
             version = version,
             majorVersion = major,
-            executable = File(valid, "bin/java").absolutePath,
-            detail = "Runtime files detected, but Android linker/JVM startup validation is not implemented; launch remains disabled."
+            executable = valid.javaExecutable.absolutePath,
+            detail = "Android JVM Java $major passed its saved startup probe. Minecraft still requires compatible Android game natives."
         )
     }
     return JavaRuntimeInfo(
@@ -26,7 +28,7 @@ actual fun detectJavaRuntime(): JavaRuntimeInfo {
         version = null,
         majorVersion = null,
         executable = null,
-        detail = "No staged Android-compatible JVM runtime found. Desktop JRE archives are not accepted."
+        detail = "No Android JVM has passed its startup probe on this device. Install a runtime and run its validation test."
     )
 }
 
