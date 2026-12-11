@@ -276,6 +276,9 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
         val current = selectedVersion
         installPlan = null
         launchArguments = null
+        installMessage = null
+        installError = null
+        verificationMessage = null
         planError = false
         if (current != null) {
             planLoading = true
@@ -476,6 +479,10 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
                         launchError = null
                         scope.launch {
                             try {
+                                val invalidFiles = verifyMinecraftInstallation(plan, defaultMinecraftDirectory())
+                                check(invalidFiles.isEmpty()) {
+                                    "Installation check failed: ${invalidFiles.size} required files are missing or invalid. Install Minecraft again."
+                                }
                                 val result = launchInstalledMinecraft(
                                     runtime = detectJavaRuntime(), requiredJavaMajor = plan.javaMajorVersion,
                                     metadata = metadata, plan = plan,
