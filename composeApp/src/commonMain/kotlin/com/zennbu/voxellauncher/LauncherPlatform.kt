@@ -88,3 +88,6 @@ fun isNativeLibraryCompatibleWithPlatform(platform: LauncherPlatform, classifier
 
 @Composable
 expect fun AndroidRuntimeManagerPanel(modifier: Modifier = Modifier)
+
+@Composable
+expect fun AndroidCrashDiagnosticsPanel(modifier: Modifier = Modifier)
