@@ -14,6 +14,7 @@ actual fun detectLauncherPlatform(): LauncherPlatform {
     return LauncherPlatform(
         targetOs = MinecraftTargetOs.LINUX,
         architecture = architecture,
-        displayName = "Android / Linux ($architecture)"
+        displayName = "Android / Linux ($architecture)",
+        isAndroid = true
     )
 }
