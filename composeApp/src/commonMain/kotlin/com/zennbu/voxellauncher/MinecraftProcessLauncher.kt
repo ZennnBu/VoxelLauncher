@@ -55,17 +55,23 @@ suspend fun launchInstalledMinecraft(
     }
 
     val separator = if (detectLauncherPlatform().targetOs == MinecraftTargetOs.WINDOWS) ";" else ":"
-    val gameDirectory = profileDirectory ?: options.workingDirectory
-    if (profileDirectory != null) {
-        require(platformDirectoryExists(profileDirectory)) { "Selected profile directory does not exist." }
+    val selectedProfileDirectory = profileDirectory
+        ?: resolveActiveProfileDirectory("${defaultMinecraftDirectory()}/profiles")
+    val gameDirectory = selectedProfileDirectory ?: options.workingDirectory
+    if (selectedProfileDirectory != null) {
+        require(platformDirectoryExists(selectedProfileDirectory)) { "Selected profile directory does not exist." }
     }
-    val selectedMetadata = if (profileDirectory != null) {
+    val selectedMetadata = if (selectedProfileDirectory != null) {
         val manifest = kotlinx.serialization.json.Json.parseToJsonElement(
-            platformReadTextFile("$profileDirectory/.voxel-profile.json")
+            platformReadTextFile("$selectedProfileDirectory/.voxel-profile.json")
         ).jsonObject
+        val profileGameVersion = manifest["gameVersion"]?.jsonPrimitive?.contentOrNull
+        require(profileGameVersion == plan.versionId) {
+            "Active profile targets Minecraft ${profileGameVersion ?: "unknown"}, but ${plan.versionId} is selected."
+        }
         when (manifest["loaderInstallStatus"]?.jsonPrimitive?.contentOrNull) {
-            "fabric-installed" -> mergeInstalledFabricProfile(metadata, profileDirectory)
-            "forge-installed" -> mergeInstalledForgeProfile(metadata, profileDirectory)
+            "fabric-installed" -> mergeInstalledFabricProfile(metadata, selectedProfileDirectory)
+            "forge-installed" -> mergeInstalledForgeProfile(metadata, selectedProfileDirectory)
             else -> metadata
         }
     } else metadata
