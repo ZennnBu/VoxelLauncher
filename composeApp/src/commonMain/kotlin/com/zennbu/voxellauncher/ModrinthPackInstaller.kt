@@ -63,13 +63,13 @@ suspend fun importModrinthModpack(
         val clientOverrides = safePackRelativePath(manifest["clientOverrides"]?.jsonPrimitive?.contentOrNull ?: "client-overrides")
         onProgress("Applying client overrides…")
         platformCopyDirectory("$extractedRoot/$clientOverrides", stagedProfile)
-        val profileMetadata = buildJsonObject {
+        // Each imported instance owns separate game data directories.\n        listOf("mods", "resourcepacks", "saves", "config", "screenshots").forEach { folder ->\n            platformCreateDirectory("$stagedProfile/$folder")\n        }\n        val profileMetadata = buildJsonObject {
             put("profileId", JsonPrimitive(profileId))
             put("name", JsonPrimitive(name))
             put("gameVersion", JsonPrimitive(gameVersion))
             put("loaders", JsonArray(loaders.map { JsonPrimitive(it) }))
             put("installedFiles", JsonPrimitive(installed))
-            put("format", JsonPrimitive("modrinth"))
+            put("format", JsonPrimitive("modrinth"))\n            put("gameDirectory", JsonPrimitive(profile))\n            put("modsDirectory", JsonPrimitive("$profile/mods"))\n            put("resourcePacksDirectory", JsonPrimitive("$profile/resourcepacks"))\n            put("savesDirectory", JsonPrimitive("$profile/saves"))\n            put("configDirectory", JsonPrimitive("$profile/config"))\n            put("loaderInstallStatus", JsonPrimitive("pending"))
         }
         platformWriteTextFile("$stagedProfile/.voxel-profile.json", profileMetadata.toString())
         check(!platformDirectoryExists(profile)) { "Profile destination appeared during import." }
