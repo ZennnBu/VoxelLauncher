@@ -24,7 +24,7 @@ ANativeWindow* g_window = nullptr;
 
 struct VulkanState {
     VkInstance instance = VK_NULL_HANDLE;
-    VkAndroidSurfaceKHR surface = VK_NULL_HANDLE;
+    VkSurfaceKHR surface = VK_NULL_HANDLE;
     VkPhysicalDevice physical = VK_NULL_HANDLE;
     VkDevice device = VK_NULL_HANDLE;
     uint32_t queueFamily = UINT32_MAX;
