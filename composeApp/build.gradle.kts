@@ -16,6 +16,8 @@ kotlin {
             implementation(compose.material3)
             implementation(compose.ui)
             implementation(compose.components.resources)
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.cio)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
