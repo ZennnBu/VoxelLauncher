@@ -33,8 +33,7 @@ suspend fun executeAndroidJvmProcess(
         addAll(request.jvmArguments)
         add("-Djava.library.path=${natives.absolutePath}")
         add("-cp")
-        add(request.jvmArguments.firstOrNull { it.startsWith("-Djava.class.path=") }
-            ?.substringAfter("=") ?: "")
+        add(request.classpath)
         add(request.mainClass)
         addAll(request.gameArguments)
     }.filter { it.isNotEmpty() }
