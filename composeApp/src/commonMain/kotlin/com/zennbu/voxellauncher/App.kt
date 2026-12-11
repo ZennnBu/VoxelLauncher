@@ -549,23 +549,31 @@ private fun SettingsPanel(
         val runtimeScope = rememberCoroutineScope()
         var runtimeInstalling by remember { mutableStateOf(false) }
         var runtimeMessage by remember { mutableStateOf<String?>(null) }
-        SettingValue("Java runtime", detectJavaRuntime().version ?: "Not available")
-        val javaToInstall = requiredJavaMajor ?: 21
+        val detectedRuntime = detectJavaRuntime()
+        SettingValue("Java runtime", detectedRuntime.version ?: "Not validated")
         Text("Minecraft requires Java ${requiredJavaMajor ?: "version not detected"}", color = Muted, fontSize = 9.sp)
-        Button(enabled = !runtimeInstalling, onClick = {
-            runtimeInstalling = true
-            runtimeMessage = "Resolving Temurin Java $javaToInstall…"
-            runtimeScope.launch {
-                try {
-                    val installed = installManagedJavaRuntime(javaToInstall)
-                    runtimeMessage = "Installed ${installed.version} • ${installed.executable}"
-                    onRuntimeInstalled()
-                } catch (e: Exception) {
-                    runtimeMessage = e.message ?: "Java runtime installation failed."
-                } finally { runtimeInstalling = false }
-            }
-        }) { Text(if (runtimeInstalling) "INSTALLING JAVA $javaToInstall…" else "INSTALL JAVA $javaToInstall") }
-        runtimeMessage?.let { Text(it, color = Muted, fontSize = 9.sp) }
+        if (detectLauncherPlatform().isAndroid) {
+            Text("Use the Runtime Manager section to install Java 17, 21 or 25 and run the on-device startup validation.",
+                color = Muted, fontSize = 9.sp)
+            Text(if (detectedRuntime.available) "Android JVM startup validation: PASSED" else "Android JVM startup validation: NOT PASSED",
+                color = if (detectedRuntime.available) Gold else Color(0xFFE0B56C), fontSize = 9.sp)
+        } else {
+            val javaToInstall = requiredJavaMajor ?: 21
+            Button(enabled = !runtimeInstalling, onClick = {
+                runtimeInstalling = true
+                runtimeMessage = "Resolving Temurin Java $javaToInstall…"
+                runtimeScope.launch {
+                    try {
+                        val installed = installManagedJavaRuntime(javaToInstall)
+                        runtimeMessage = "Installed ${installed.version} • ${installed.executable}"
+                        onRuntimeInstalled()
+                    } catch (e: Exception) {
+                        runtimeMessage = e.message ?: "Java runtime installation failed."
+                    } finally { runtimeInstalling = false }
+                }
+            }) { Text(if (runtimeInstalling) "INSTALLING JAVA $javaToInstall…" else "INSTALL JAVA $javaToInstall") }
+            runtimeMessage?.let { Text(it, color = Muted, fontSize = 9.sp) }
+        }
         Text("MEMORY ALLOCATION", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
         Text("Minimum: ${minimumMemoryMb.toInt()} MB", color = White, fontSize = 10.sp)
         Slider(value = minimumMemoryMb, onValueChange = { onMinimumMemoryChange(it.coerceAtMost(maximumMemoryMb)) },
