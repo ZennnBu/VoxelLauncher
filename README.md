@@ -25,7 +25,7 @@ An original, landscape-first launcher for **Minecraft: Java Edition on Android**
 - Fabric metadata/profile and library installation foundations.
 - Forge installer download and compatibility foundations.
 - Android device diagnostics: Android version, ABI, RAM, storage and GPU / graphics information.
-- Android Java Runtime Manager UI for Java 17, 21 and 25 with verified package downloads, safe extraction, install progress, cancellation and startup smoke-test support.
+- Android Java Runtime Manager UI for Java 17, 21 and 25 with verified package downloads, safe extraction, install progress, cancellation and startup smoke tests. Successful startup validation is persisted locally and rechecked against the installed runtime files after app restarts.
 - Android surface host and input-forwarding groundwork.
 - Native library verification probes and renderer package validation groundwork.
 
