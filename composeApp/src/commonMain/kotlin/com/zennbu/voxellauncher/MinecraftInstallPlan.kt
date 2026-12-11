@@ -164,7 +164,7 @@ suspend fun createMinecraftInstallPlan(
             (explicitArtifact ?: mavenArtifact(
                 libraryName,
                 library["url"]?.jsonPrimitive?.contentOrNull ?: "https://libraries.minecraft.net/"
-            ))?.let(libraries::add)
+            ))?.also(::validateArtifact)?.let(libraries::add)
 
             val nativeKey = when (targetOs) {
                 MinecraftTargetOs.WINDOWS -> "natives-windows"
