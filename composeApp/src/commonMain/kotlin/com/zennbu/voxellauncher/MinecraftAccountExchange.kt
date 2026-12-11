@@ -56,6 +56,7 @@ suspend fun exchangeMicrosoftTokenForMinecraftSession(
             ?.firstOrNull()?.jsonObject ?: error("Xbox Live user identity is missing.")
         val userHash = xui["uhs"]?.jsonPrimitive?.contentOrNull
             ?: error("Xbox Live user hash is missing.")
+        val xuid = xui["xid"]?.jsonPrimitive?.contentOrNull.orEmpty()
 
         val xstsResponse = http.post("https://xsts.auth.xboxlive.com/xsts/authorize") {
             contentType(ContentType.Application.Json)
@@ -107,7 +108,8 @@ suspend fun exchangeMicrosoftTokenForMinecraftSession(
             accessToken = minecraftToken,
             refreshToken = microsoftRefreshToken,
             expiresInSeconds = expires,
-            userHash = userHash
+            userHash = userHash,
+            xuid = xuid
         )
     } finally {
         http.close()
