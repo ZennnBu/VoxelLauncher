@@ -17,7 +17,7 @@ actual fun detectJavaRuntime(): JavaRuntimeInfo {
         check(process.waitFor() == 0)
         text
     }.getOrNull()
-    val version = Regex("""version \"([^\"]+)\"""").find(output.orEmpty())?.groupValues?.get(1)
+    val version = Regex("version \\"([^\\"]+)\\"").find(output.orEmpty())?.groupValues?.get(1)
         ?: System.getProperty("java.version")
     val major = version?.let { value ->
         val normalized = value.removePrefix("1.")
