@@ -409,7 +409,7 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
                                 val installedAt = downloadMinecraftInstallPlan(
                                     plan = plan,
                                     gameDirectory = defaultMinecraftDirectory()
-                                ) { progress -> installProgress = progress }
+                                ) { progress -> scope.launch { installProgress = progress } }
                                 installMessage = "Minecraft ${plan.versionId} files installed at $installedAt"
                             } catch (error: Exception) {
                                 installError = error.message ?: "Installation failed. Check storage and internet."
