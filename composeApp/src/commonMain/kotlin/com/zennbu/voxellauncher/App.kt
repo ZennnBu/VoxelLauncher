@@ -37,6 +37,9 @@ fun App() {
     var maximumMemoryMb by remember { mutableStateOf(4096f) }
     var selectedSection by remember { mutableStateOf("Overview") }
     var selectedRenderer by remember { mutableStateOf("Auto") }
+    var microsoftClientId by remember { mutableStateOf("") }
+    var accountSession by remember { mutableStateOf<MinecraftAccountSession?>(null) }
+    var accountStatus by remember { mutableStateOf("Not signed in") }
     var preferencesLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         runCatching { platformReadLauncherPreferences() }.getOrNull()?.let { saved ->
@@ -47,12 +50,21 @@ fun App() {
             minimumMemoryMb = (values["minimumMemoryMb"]?.toFloatOrNull() ?: 512f).coerceIn(512f, 8192f)
             maximumMemoryMb = (values["maximumMemoryMb"]?.toFloatOrNull() ?: 4096f).coerceIn(1024f, 16384f).coerceAtLeast(minimumMemoryMb)
             selectedRenderer = values["renderer"]?.takeIf { it in listOf("Auto", "Holy GL4ES", "LTW", "Freedreno", "Zink", "Turnip") } ?: "Auto"
+            microsoftClientId = values["microsoftClientId"].orEmpty()
         }
         preferencesLoaded = true
     }
-    LaunchedEffect(minimumMemoryMb, maximumMemoryMb, selectedRenderer, preferencesLoaded) {
+    LaunchedEffect(minimumMemoryMb, maximumMemoryMb, selectedRenderer, microsoftClientId, preferencesLoaded) {
         if (preferencesLoaded) runCatching {
-            platformWriteLauncherPreferences("minimumMemoryMb=$minimumMemoryMb\nmaximumMemoryMb=$maximumMemoryMb\nrenderer=$selectedRenderer\n")
+            platformWriteLauncherPreferences("minimumMemoryMb=$minimumMemoryMb\nmaximumMemoryMb=$maximumMemoryMb\nrenderer=$selectedRenderer\nmicrosoftClientId=$microsoftClientId\n")
+        }
+    }
+    LaunchedEffect(preferencesLoaded, microsoftClientId) {
+        if (preferencesLoaded && microsoftClientId.isNotBlank() && accountSession == null) {
+            accountStatus = "Restoring secure Microsoft session…"
+            runCatching { refreshStoredMinecraftSession(microsoftClientId, "primary").copy(clientId = microsoftClientId) }
+                .onSuccess { accountSession = it; accountStatus = "Signed in as ${it.username}" }
+                .onFailure { accountStatus = it.message ?: "Saved session could not be restored." }
         }
     }
     MaterialTheme {
@@ -67,6 +79,10 @@ fun App() {
                         "Resource Packs" -> ModrinthLibraryScreen(ModrinthContentType.RESOURCE_PACK)
                         "Installed" -> InstalledContentScreen()
                         "Profiles" -> ModpackProfilesScreen(Modifier.weight(1f).fillMaxWidth())
+                        "Account" -> AccountScreen(
+                            Modifier.weight(1f).fillMaxWidth(), microsoftClientId, { microsoftClientId = it },
+                            accountSession, accountStatus, { session -> accountSession = session; accountStatus = session?.let { "Signed in as ${it.username}" } ?: "Signed out" }
+                        )
                         "Versions" -> VersionBrowserScreen(Modifier.weight(1f).fillMaxWidth())
                         "Settings" -> SettingsPanel(
                             Modifier.weight(1f).fillMaxWidth(),
@@ -74,7 +90,7 @@ fun App() {
                             { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it }
                         )
                         else -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt())
+                            GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt(), accountSession)
                             SettingsPanel(Modifier.width(270.dp).fillMaxHeight(), minimumMemoryMb, maximumMemoryMb,
                                 { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it })
                         }
@@ -164,6 +180,7 @@ private fun Sidebar(selectedSection: String, onSelect: (String) -> Unit) {
                 NavItem("Resource Packs", selectedSection == "Resource Packs") { onSelect("Resource Packs") }
                 NavItem("Installed", selectedSection == "Installed") { onSelect("Installed") }
                 NavItem("Profiles", selectedSection == "Profiles") { onSelect("Profiles") }
+                NavItem("Account", selectedSection == "Account") { onSelect("Account") }
                 NavItem("Versions", selectedSection == "Versions") { onSelect("Versions") }
                 NavItem("Settings", selectedSection == "Settings") { onSelect("Settings") }
             }
@@ -198,7 +215,7 @@ private fun Header() {
 }
 
 @Composable
-private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maximumMemoryMb: Int) {
+private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maximumMemoryMb: Int, accountSession: MinecraftAccountSession?) {
     var versions by remember { mutableStateOf<List<MinecraftVersion>>(emptyList()) }
     var selectedVersion by remember { mutableStateOf<MinecraftVersion?>(null) }
     var expanded by remember { mutableStateOf(false) }
@@ -218,6 +235,9 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
     var verificationRunning by remember { mutableStateOf(false) }
     var verificationMessage by remember { mutableStateOf<String?>(null) }
     var verificationError by remember { mutableStateOf<String?>(null) }
+    var launchBusy by remember { mutableStateOf(false) }
+    var launchMessage by remember { mutableStateOf<String?>(null) }
+    var launchError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val launcherPlatform = remember { detectLauncherPlatform() }
     val javaRuntime = remember { detectJavaRuntime() }
@@ -441,15 +461,45 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
                 color = if (javaCompatible) Gold else Muted,
                 fontSize = 10.sp
             )
+            launchMessage?.let { Text(it, color = Gold, fontSize = 10.sp) }
+            launchError?.let { Text(it, color = Color(0xFFE09A83), fontSize = 10.sp) }
+            val launchReady = !launcherPlatform.isAndroid && accountSession != null && javaCompatible && installPlan != null && launchArguments != null && installMessage != null && !launchBusy
             Box(
-                Modifier.fillMaxWidth().background(Color(0xFF30271B), RoundedCornerShape(10.dp))
-                    .border(1.dp, Color(0xFF55452A), RoundedCornerShape(10.dp)).padding(vertical = 14.dp),
+                Modifier.fillMaxWidth().background(if (launchReady) Gold else PanelAlt, RoundedCornerShape(10.dp))
+                    .border(1.dp, if (launchReady) Gold else Color(0xFF55452A), RoundedCornerShape(10.dp))
+                    .clickable(enabled = launchReady) {
+                        val plan = installPlan ?: return@clickable
+                        val metadata = launchArguments ?: return@clickable
+                        val account = accountSession ?: return@clickable
+                        launchBusy = true
+                        launchMessage = null
+                        launchError = null
+                        scope.launch {
+                            try {
+                                val result = launchInstalledMinecraft(
+                                    runtime = detectJavaRuntime(), requiredJavaMajor = plan.javaMajorVersion,
+                                    metadata = metadata, plan = plan,
+                                    options = MinecraftLaunchOptions(minimumMemoryMb, maximumMemoryMb, defaultMinecraftDirectory()),
+                                    account = account
+                                )
+                                if (result.started) launchMessage = result.message else launchError = result.message
+                            } catch (e: Exception) { launchError = e.message ?: "Minecraft launch failed." }
+                            finally { launchBusy = false }
+                        }
+                    }.padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("PLAY — SIGN-IN NOT CONFIGURED", color = Color(0xFFD7C6A5),
-                    fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 0.7.sp)
+                Text(when {
+                    launcherPlatform.isAndroid -> "ANDROID JAVA LAUNCH NOT AVAILABLE"
+                    launchBusy -> "STARTING MINECRAFT…"
+                    accountSession == null -> "SIGN IN TO PLAY"
+                    !javaCompatible -> "JAVA RUNTIME NOT READY"
+                    installMessage == null -> "INSTALL MINECRAFT FIRST"
+                    else -> "PLAY ${selectedVersion?.id ?: ""}"
+                }, color = if (launchReady) Background else Color(0xFFD7C6A5), fontSize = 11.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 0.7.sp)
             }
-            Text("Launching stays locked until official Microsoft authentication and a compatible runtime are configured. Android game launching is not supported yet.",
+            Text(if (accountSession != null) "Authenticated: ${accountSession.username} • Java ownership verified" else "Open Account to sign in with Microsoft. PLAY requires verified Java ownership, installed files and a compatible desktop Java runtime.",
                 color = Muted, fontSize = 9.sp)
         }
     }
