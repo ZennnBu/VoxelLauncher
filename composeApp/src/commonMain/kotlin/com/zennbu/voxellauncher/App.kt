@@ -300,9 +300,16 @@ private fun GamePanel(modifier: Modifier = Modifier) {
                     letterSpacing = 1.sp
                 )
             }
+            val javaCompatible = isJavaRuntimeCompatible(javaRuntime, installPlan?.javaMajorVersion)
             Text(
-                "Java runtime: ${javaRuntime.version ?: javaRuntime.detail}. Game launching and runtime installation are not ready yet.",
-                color = Muted, fontSize = 10.sp
+                "Java: ${javaRuntime.version ?: javaRuntime.detail} • Required: ${installPlan?.javaMajorVersion ?: "version metadata pending"} • ${if (javaCompatible) "Compatible" else "Not ready"}",
+                color = if (javaCompatible) Gold else Muted,
+                fontSize = 10.sp
+            )
+            Text(
+                "PLAY requires an official Microsoft account session and a compatible Java runtime. Android runtime support is not available yet.",
+                color = Muted,
+                fontSize = 9.sp
             )
         }
     }
