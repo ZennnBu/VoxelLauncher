@@ -133,7 +133,7 @@ suspend fun createMinecraftInstallPlan(
         }
 
         fun validateArtifact(item: DownloadArtifact) {
-            require(item.url.startsWith("https://", ignoreCase = true)) { "${item.name} must use HTTPS." }
+            require(item.url.startsWith("https://", ignoreCase = true) && item.url.substringAfter("https://").substringBefore("/").isNotBlank()) { "${item.name} must use a valid HTTPS URL." }
             require(item.size == null || item.size in 0..2_000_000_000L) { "${item.name} has an invalid or excessive file size." }
             require(item.sha1 == null || item.sha1.matches(Regex("(?i)^[a-f0-9]{40}$"))) { "${item.name} has an invalid SHA-1 value." }
             item.relativePath?.let { relative ->
@@ -148,7 +148,7 @@ suspend fun createMinecraftInstallPlan(
             "Minecraft client",
             root["downloads"]?.jsonObject?.get("client")?.jsonObject,
             "versions/${root["id"]?.jsonPrimitive?.contentOrNull ?: version.id}/${root["id"]?.jsonPrimitive?.contentOrNull ?: version.id}.jar"
-        )
+        )?.also(::validateArtifact)
 
         val libraries = mutableListOf<DownloadArtifact>()
         val natives = mutableListOf<DownloadArtifact>()
