@@ -34,6 +34,16 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
     val progress = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
     val busy = runningJob?.isActive == true
 
+    LaunchedEffect(Unit) {
+        val existing = detectJavaRuntime()
+        if (existing.available) {
+            installedPath = existing.executable?.let { File(it).parentFile?.parentFile?.absolutePath }
+            selectedMajor = existing.majorVersion ?: selectedMajor
+            smokePassed = true
+            status = existing.detail
+        }
+    }
+
     Column(
         modifier.fillMaxSize().background(Color(0xFF141414), RoundedCornerShape(18.dp))
             .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(18.dp),
@@ -109,8 +119,8 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
         error?.let { Text(it.take(1200), color = Color(0xFFE09A83), fontSize = 9.sp) }
         installedPath?.let { Text("Installed: $it", color = Color(0xFF96918A), fontSize = 8.sp) }
         Text(
-            if (smokePassed) "Java startup probe passed. Minecraft still requires Android LWJGL/GLFW, audio and renderer natives."
-            else "A downloaded runtime is not considered launch-ready until its startup test passes.",
+            if (smokePassed) "Java startup probe passed and its result is saved. Minecraft still requires Android LWJGL/GLFW, audio and renderer natives."
+            else "A downloaded runtime is not considered validated until its startup test passes.",
             color = Color(0xFF96918A), fontSize = 9.sp
         )
     }
