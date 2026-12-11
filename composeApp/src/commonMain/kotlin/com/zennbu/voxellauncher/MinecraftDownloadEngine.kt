@@ -85,3 +85,9 @@ expect suspend fun platformCreateDirectory(path: String)
 expect suspend fun platformListFiles(directoryPath: String): List<String>
 expect suspend fun platformRenameFile(sourcePath: String, destinationPath: String)
 expect suspend fun platformDeleteFile(path: String)
+
+
+/** Directory operations used for atomic profile publication and failed-import cleanup. */
+expect suspend fun platformDirectoryExists(path: String): Boolean
+expect suspend fun platformRenameDirectory(sourcePath: String, destinationPath: String)
+expect suspend fun platformDeleteDirectory(path: String)
