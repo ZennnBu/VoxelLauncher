@@ -6,6 +6,7 @@ data class ImportedModpackProfile(val name:String,val gameVersion:String,val loa
 expect suspend fun platformReadTextFile(path:String):String
 expect suspend fun platformCopyDirectory(sourcePath:String,destinationPath:String)
 expect suspend fun platformVerifyFileHash(path:String,algorithm:String,expectedHash:String):Boolean
+expect suspend fun platformCreateDirectory(path:String)
 
 private val mrpackJson=Json { ignoreUnknownKeys=true }
 private fun safePackRelativePath(path:String):String {
@@ -31,7 +32,7 @@ suspend fun importModrinthModpack(
     val loaders=dependencies.filterKeys { it!="minecraft" }.mapNotNull { (key,value) ->
         value.jsonPrimitive.contentOrNull?.let { "$key:$it" }
     }
-    val files=manifest["files"]?.jsonArray.orEmpty()
+    platformCreateDirectory(profile)\n    val files=manifest["files"]?.jsonArray.orEmpty()
     var installed=0
     for ((index,item) in files.withIndex()) {
         val obj=item.jsonObject
