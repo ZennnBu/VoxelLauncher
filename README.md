@@ -105,3 +105,22 @@ Profile selection is still local management state; it does not yet switch the Mi
 - Android Java runtime installation, desktop Java runtime download/extraction/registration, Android-compatible native libraries, and real renderer backend integration remain pending.
 - The renderer selector remains a preference only. RAM values are included in launch argument preparation, but end-to-end process-launch verification remains pending.
 - Build and runtime testing have not been run.
+
+
+### Secure accounts, managed Java and profile launch foundations
+- Refresh tokens can be stored through platform secure-storage APIs: Android Keystore AES-GCM encrypted preferences, macOS Keychain, Linux Secret Service (secret-tool), and Windows DPAPI-protected per-user files.
+- completeMicrosoftSignInAndStore performs the Xbox/XSTS/Minecraft Java entitlement/profile exchange before saving the rotating Microsoft refresh token. refreshStoredMinecraftSession refreshes and re-verifies the Minecraft session.
+- Desktop users can install a Temurin JRE from Settings. The downloaded archive is checksum-verified before extraction and the executable path is registered for subsequent runtime detection.
+- Fabric launch metadata can be merged from the installed official profile, including its main class, arguments and downloaded libraries.
+- Forge installer execution is available on desktop after downloading the official installer. The generated Forge version profile is parsed and merged into launch metadata.
+- The process launcher validates the Java runtime, authenticated account fields, unresolved placeholders, classpath and configured RAM before starting a desktop process. Launch output is written to the game directory log.
+- The selected modpack profile's directory is used as the game working directory; installed mods and resource packs are managed inside the selected profile.
+- Android installation planning now skips desktop Linux native archives instead of downloading incompatible binaries.
+
+### Explicit platform limitations still remaining
+- Microsoft sign-in UI and the OAuth Client ID still need to be configured and connected to the dashboard; secure storage and verified-session APIs are foundations, not a finished account screen.
+- Forge installer output and profile merging need real-world verification against multiple Forge versions before claiming broad compatibility.
+- Android cannot run the downloaded desktop Temurin JRE. A compatible Android Java runtime/ART integration and Android-native Minecraft libraries are still required; Minecraft process launch remains disabled on Android.
+- Renderer choices remain preferences only. GL4ES/LTW/Zink/Turnip/Freedreno require platform-specific native binaries, GPU/driver checks and runtime integration.
+- Imported Modrinth profiles still require a base Minecraft version installation in the shared game directory before they can launch.
+- No build, compilation, emulator test or desktop runtime test has been run for these recent changes.
