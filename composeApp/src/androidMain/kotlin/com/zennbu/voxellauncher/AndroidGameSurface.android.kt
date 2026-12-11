@@ -10,9 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 
 /**
- * Android native-window host for a future GLFW/LWJGL Android backend.
- * It exposes a real Surface and maps Android input to GLFW-compatible events;
- * a native GLFW event queue is still required to make these game inputs work.
+ * Android Surface host with native window retention and a bounded native input queue.
+ * A GLFW-specific consumer still has to drain this queue and create its platform window.
  */
 @Composable
 fun AndroidGameSurface(
@@ -40,6 +39,7 @@ fun AndroidGameSurface(
                 var surfaceSize = AndroidGameSurfaceSize(0, 0)
                 holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(holder: SurfaceHolder) {
+                        AndroidGameNativeBridge.attach(holder.surface)
                         currentCreated.value(holder)
                     }
                     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -48,24 +48,34 @@ fun AndroidGameSurface(
                     }
                     override fun surfaceDestroyed(holder: SurfaceHolder) {
                         surfaceSize = AndroidGameSurfaceSize(0, 0)
+                        AndroidGameNativeBridge.detach()
                         currentDestroyed.value(holder)
                     }
                 })
                 setOnTouchListener { _, event ->
                     currentTouch.value(event.actionMasked, event.x, event.y, event.getPointerId(event.actionIndex))
-                    AndroidGameInputMapper.pointer(event, surfaceSize)?.let { currentGameInput.value(it) }
+                    AndroidGameInputMapper.pointer(event, surfaceSize)?.let { input ->
+                        currentGameInput.value(input)
+                        AndroidGameNativeBridge.pointer(
+                            input.action.ordinal, input.x, input.y, input.pointerId, input.button
+                        )
+                    }
                     true
                 }
                 setOnGenericMotionListener { _, event ->
                     val scroll = AndroidGameInputMapper.scroll(event)
                     if (scroll != null) {
                         currentGameInput.value(scroll)
+                        AndroidGameNativeBridge.scroll(scroll.horizontal, scroll.vertical)
                         true
                     } else false
                 }
                 setOnKeyListener { _, keyCode, event ->
                     currentKey.value(keyCode, event.action, event.unicodeChar)
-                    AndroidGameInputMapper.key(keyCode, event)?.let { currentGameInput.value(it) }
+                    AndroidGameInputMapper.key(keyCode, event)?.let { input ->
+                        currentGameInput.value(input)
+                        AndroidGameNativeBridge.key(input.glfwKey, event.action, input.unicodeCodePoint)
+                    }
                     true
                 }
                 setOnFocusChangeListener { _, hasFocus ->
