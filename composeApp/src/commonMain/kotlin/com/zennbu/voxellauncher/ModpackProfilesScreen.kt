@@ -162,14 +162,16 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                                         includeNativeLibraries = !platform.isAndroid
                                     )
                                     baseInstallStatus = "Downloading ${plan.plannedFileCount} base game files…"
-                                    downloadMinecraftInstallPlan(plan, defaultMinecraftDirectory())
+                                    downloadMinecraftInstallPlan(plan, defaultMinecraftDirectory()) { progress ->
+                                        baseInstallStatus = "Downloading ${progress.currentFile} • ${(progress.fraction * 100).toInt()}%"
+                                    }
                                     val metadataPath = "${p.directory}/.voxel-profile.json"
                                     val metadata = Json.parseToJsonElement(platformReadTextFile(metadataPath)).jsonObject.toMutableMap()
                                     metadata["baseGameInstalled"] = JsonPrimitive(true)
                                     metadata["baseGameVersion"] = JsonPrimitive(plan.versionId)
                                     metadata["baseGameDirectory"] = JsonPrimitive(defaultMinecraftDirectory())
                                     platformWriteTextFile(metadataPath, JsonObject(metadata).toString())
-                                    baseInstallStatus = "Base Minecraft ${plan.versionId} installed and download hashes verified."
+                                    baseInstallStatus = "Base Minecraft ${plan.versionId} downloaded • supplied hashes checked."
                                     refreshProfiles()
                                 } catch (e: Exception) {
                                     baseInstallStatus = "Base game install failed • ${e.message ?: "unknown error"}"
