@@ -80,12 +80,20 @@ fun ModrinthLibraryScreen(type: ModrinthContentType) {
                             if(file!=null) scope.launch {
                                 loading=true; error=null
                                 try {
-                                    val path=if(type==ModrinthContentType.MODPACK)
-                                        downloadModrinthModpack(file,defaultMinecraftDirectory())
-                                    else installModrinthFile(file,type,defaultMinecraftDirectory())
-                                    status=if(type==ModrinthContentType.MODPACK)
-                                        "Modpack bundle downloaded: $path. Profile import/dependency installation is the next integration step."
-                                    else "Installed: $path"
+                                    if(type==ModrinthContentType.MODPACK) {
+                                        val archive=downloadModrinthModpack(file,defaultMinecraftDirectory())
+                                        val profileId=(project.slug.ifBlank { project.id }).replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                        val imported=importModrinthModpack(
+                                            archivePath=archive,
+                                            profileId=profileId,
+                                            profilesRoot="${defaultMinecraftDirectory()}/profiles",
+                                            onProgress={ status=it }
+                                        )
+                                        status="Imported ${imported.name} • Minecraft ${imported.gameVersion} • ${imported.installedFiles} files • Profile: ${imported.directory}"
+                                    } else {
+                                        val path=installModrinthFile(file,type,defaultMinecraftDirectory())
+                                        status="Installed: $path"
+                                    }
                                 } catch(e:Exception) { error=e.message ?: "Download/install failed." }
                                 finally { loading=false }
                             }
@@ -116,7 +124,7 @@ fun ModrinthLibraryScreen(type: ModrinthContentType) {
             }
         }
         if(type==ModrinthContentType.MODPACK) {
-            Text("Modpacks are currently fetched as official .mrpack bundles. Automatic profile creation, override extraction and dependency installation are not connected yet.",
+            Text("Install creates an isolated profile folder, downloads indexed dependencies, verifies SHA-512 hashes, and applies overrides. Selecting this profile for launch still needs launcher instance-selection integration.",
                 color=Color(0xFF96918A),fontSize=9.sp)
         }
     }
