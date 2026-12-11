@@ -7,6 +7,7 @@ class VoxelLauncherApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         context = applicationContext
+        installVoxelCrashReporter(applicationContext)
     }
 
     companion object {
