@@ -167,7 +167,7 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                                 loaderCheckText = "Installing official Fabric profile and libraries…"
                                 try {
                                     val result = installFabricIntoProfile(p.id, root) { loaderCheckText = it }
-                                    loaderCheckText = "Fabric installed • ${result.installedLibraries} libraries • launch merge pending"
+                                    loaderCheckText = "Fabric installed • ${result.installedLibraries} libraries • launch metadata integrated (runtime test pending)"
                                 } catch (e: Exception) {
                                     loaderCheckText = "Fabric install failed • ${e.message ?: "unknown error"}"
                                 } finally { checkingLoader = false; refreshProfiles() }
@@ -192,7 +192,7 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                                 loaderCheckText = "Running official Forge installer in this profile…"
                                 try {
                                     val result = executeForgeInstallerForProfile(p.id, root, forgeJava!!)
-                                    loaderCheckText = "Forge installer finished • profile setup generated • launch metadata still needs verification"
+                                    loaderCheckText = "Forge profile generated • launch metadata integrated (runtime test pending)"
                                 } catch (e: Exception) {
                                     loaderCheckText = "Forge install failed • ${e.message ?: "unknown error"}"
                                 } finally { checkingLoader = false; refreshProfiles() }
@@ -218,7 +218,7 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                                 try {
                                     platformWriteTextFile("$root/active-profile.txt", p.id)
                                     active = p.id
-                                    status = "Selected ${p.name}. Launch integration is still pending."
+                                    status = "Selected ${p.name}. Desktop PLAY will use this profile when its Minecraft version matches."
                                 } catch (e: Exception) {
                                     error = e.message ?: "Could not select profile."
                                 } finally { busy = false }
@@ -298,7 +298,7 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
             }
         }
         Text(
-            "Active selection is saved locally. Profiles are not launchable until account, Java runtime and loader launch integration are complete.",
+            "Active selection is saved locally and used by desktop PLAY. A profile must match the selected Minecraft version and have its declared loader installed. Android game launching is not available.",
             color = Color(0xFF96918A), fontSize = 9.sp
         )
     }
