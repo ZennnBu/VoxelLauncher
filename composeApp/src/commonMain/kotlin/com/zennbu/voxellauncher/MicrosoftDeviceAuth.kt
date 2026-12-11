@@ -114,3 +114,34 @@ suspend fun pollMicrosoftDeviceCode(
         http.close()
     }
 }
+
+
+/** Refreshes Microsoft OAuth credentials without storing secrets in source or preferences. */
+suspend fun refreshMicrosoftAccessToken(clientId: String, refreshToken: String): MicrosoftTokenResult {
+    require(clientId.isNotBlank()) { "Configure the Microsoft OAuth Client ID first." }
+    require(refreshToken.isNotBlank()) { "Microsoft refresh token is missing." }
+    val http = HttpClient(CIO)
+    return try {
+        val response = http.submitForm(
+            url = "$MICROSOFT_CONSUMERS_AUTH/token",
+            formParameters = Parameters.build {
+                append("client_id", clientId)
+                append("grant_type", "refresh_token")
+                append("refresh_token", refreshToken)
+                append("scope", "XboxLive.signin offline_access")
+            }
+        )
+        val body = microsoftAuthJson.parseToJsonElement(response.bodyAsText()).jsonObject
+        if (response.status.value !in 200..299) {
+            error(body["error_description"]?.jsonPrimitive?.contentOrNull ?: "Microsoft token refresh failed.")
+        }
+        MicrosoftTokenResult(
+            accessToken = body.requiredString("access_token"),
+            refreshToken = body["refresh_token"]?.jsonPrimitive?.contentOrNull ?: refreshToken,
+            expiresInSeconds = body["expires_in"]?.jsonPrimitive?.longOrNull ?: 3600L,
+            tokenType = body["token_type"]?.jsonPrimitive?.contentOrNull ?: "Bearer"
+        )
+    } finally {
+        http.close()
+    }
+}
