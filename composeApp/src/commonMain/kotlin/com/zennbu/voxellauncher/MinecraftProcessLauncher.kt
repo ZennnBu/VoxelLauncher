@@ -63,9 +63,11 @@ suspend fun launchInstalledMinecraft(
         val manifest = kotlinx.serialization.json.Json.parseToJsonElement(
             platformReadTextFile("$profileDirectory/.voxel-profile.json")
         ).jsonObject
-        if (manifest["loaderInstallStatus"]?.jsonPrimitive?.contentOrNull == "fabric-installed") {
-            mergeInstalledFabricProfile(metadata, profileDirectory)
-        } else metadata
+        when (manifest["loaderInstallStatus"]?.jsonPrimitive?.contentOrNull) {
+            "fabric-installed" -> mergeInstalledFabricProfile(metadata, profileDirectory)
+            "forge-installed" -> mergeInstalledForgeProfile(metadata, profileDirectory)
+            else -> metadata
+        }
     } else metadata
     val clientPath = "${options.workingDirectory}/versions/${plan.versionId}/${plan.versionId}.jar"
     val prepared = prepareMinecraftLaunch(
