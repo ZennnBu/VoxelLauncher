@@ -1,5 +1,8 @@
 package com.zennbu.voxellauncher
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
 data class LauncherPlatform(
     val targetOs: MinecraftTargetOs,
     val architecture: String,
@@ -82,3 +85,6 @@ fun isNativeLibraryCompatibleWithPlatform(platform: LauncherPlatform, classifier
     }
     return archMatches && osMatches
 }
+
+@Composable
+expect fun AndroidRuntimeManagerPanel(modifier: Modifier = Modifier)
