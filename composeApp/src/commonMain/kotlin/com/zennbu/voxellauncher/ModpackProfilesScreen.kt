@@ -23,6 +23,7 @@ private data class ProfileEntry(
     val gameVersion: String,
     val loaders: List<String>,
     val installedFiles: Int,
+    val baseGameInstalled: Boolean,
     val directory: String
 )
 
@@ -79,6 +80,7 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                         runCatching { it.jsonPrimitive.contentOrNull }.getOrNull()
                     }.orEmpty(),
                     installedFiles = (meta["installedFiles"]?.jsonPrimitive?.intOrNull ?: 0).coerceAtLeast(0),
+                    baseGameInstalled = meta["baseGameInstalled"]?.jsonPrimitive?.booleanOrNull == true,
                     directory = path
                 )
             }.sortedBy { it.name.lowercase() }
@@ -123,6 +125,7 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
             items(profiles, key = { it.id }) { p ->
                 var loaderCheckText by remember(p.id) { mutableStateOf("Loader compatibility not checked") }
                 var checkingLoader by remember(p.id) { mutableStateOf(false) }
+                var baseInstallStatus by remember(p.id) { mutableStateOf(if (p.baseGameInstalled) "Base Minecraft files installed" else "Base Minecraft files not installed") }
                 Column(
                     Modifier.fillMaxWidth().background(Color(0xFF1B1A18), RoundedCornerShape(10.dp)).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -144,7 +147,35 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                         )
                     }
                     Text(loaderCheckText, color = if (loaderCheckText.startsWith("Compatible")) Color(0xFFD5A84F) else Color(0xFF96918A), fontSize = 8.sp)
+                    Text(baseInstallStatus, color = if (p.baseGameInstalled) Color(0xFFD5A84F) else Color(0xFF96918A), fontSize = 8.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Button(enabled = !busy && !checkingLoader && !p.baseGameInstalled, onClick = {
+                            scope.launch {
+                                checkingLoader = true
+                                baseInstallStatus = "Fetching official Minecraft ${p.gameVersion} manifest…"
+                                try {
+                                    val version = fetchMinecraftVersions().firstOrNull { it.id == p.gameVersion }
+                                        ?: error("Minecraft ${p.gameVersion} is not present in the official Mojang manifest.")
+                                    val platform = detectLauncherPlatform()
+                                    val plan = createMinecraftInstallPlan(
+                                        version, platform.targetOs, platform.architecture,
+                                        includeNativeLibraries = !platform.isAndroid
+                                    )
+                                    baseInstallStatus = "Downloading ${plan.plannedFileCount} base game files…"
+                                    downloadMinecraftInstallPlan(plan, defaultMinecraftDirectory())
+                                    val metadataPath = "${p.directory}/.voxel-profile.json"
+                                    val metadata = Json.parseToJsonElement(platformReadTextFile(metadataPath)).jsonObject.toMutableMap()
+                                    metadata["baseGameInstalled"] = JsonPrimitive(true)
+                                    metadata["baseGameVersion"] = JsonPrimitive(plan.versionId)
+                                    metadata["baseGameDirectory"] = JsonPrimitive(defaultMinecraftDirectory())
+                                    platformWriteTextFile(metadataPath, JsonObject(metadata).toString())
+                                    baseInstallStatus = "Base Minecraft ${plan.versionId} installed and download hashes verified."
+                                    refreshProfiles()
+                                } catch (e: Exception) {
+                                    baseInstallStatus = "Base game install failed • ${e.message ?: "unknown error"}"
+                                } finally { checkingLoader = false }
+                            }
+                        }) { Text(if (checkingLoader && !p.baseGameInstalled) "INSTALLING BASE…" else if (p.baseGameInstalled) "BASE INSTALLED" else "INSTALL BASE GAME") }
                         Button(enabled = !busy && !checkingLoader, onClick = {
                             scope.launch {
                                 checkingLoader = true
