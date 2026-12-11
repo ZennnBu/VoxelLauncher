@@ -106,7 +106,8 @@ actual suspend fun platformReadTextFile(path: String): String = withContext(Disp
 actual suspend fun platformCopyDirectory(sourcePath: String, destinationPath: String) = withContext(Dispatchers.IO) {
     val source = File(sourcePath).canonicalFile
     val destination = File(destinationPath).canonicalFile
-    require(source.exists() && source.isDirectory) { "Modpack overrides folder is missing." }
+    if (!source.exists()) return@withContext
+    require(source.isDirectory) { "Modpack overrides path is not a directory." }
     source.walkTopDown().forEach { entry ->
         val relative = entry.relativeTo(source).path
         val target = File(destination, relative).canonicalFile
