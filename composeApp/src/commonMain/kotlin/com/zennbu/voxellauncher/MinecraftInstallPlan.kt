@@ -137,8 +137,8 @@ suspend fun createMinecraftInstallPlan(
             require(item.size == null || item.size in 0..2_000_000_000L) { "${item.name} has an invalid or excessive file size." }
             require(item.sha1 == null || item.sha1.matches(Regex("(?i)^[a-f0-9]{40}$"))) { "${item.name} has an invalid SHA-1 value." }
             item.relativePath?.let { relative ->
-                require(relative.isNotBlank() && !relative.startsWith("/") && \
-                    relative.replace('\\\\', '/').split('/').none { it.isBlank() || it == "." || it == ".." }) {
+                require(relative.isNotBlank() && !relative.startsWith("/") &&
+                    relative.replace('\\', '/').split('/').none { it.isBlank() || it == "." || it == ".." }) {
                     "${item.name} has an unsafe installation path."
                 }
             }
