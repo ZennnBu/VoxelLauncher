@@ -105,6 +105,7 @@ private fun GamePanel(modifier: Modifier = Modifier) {
     var installPlan by remember { mutableStateOf<MinecraftInstallPlan?>(null) }
     var planLoading by remember { mutableStateOf(false) }
     var planError by remember { mutableStateOf(false) }
+    var launchArguments by remember { mutableStateOf<MinecraftLaunchArguments?>(null) }
     val scope = rememberCoroutineScope()
     val launcherPlatform = remember { detectLauncherPlatform() }
 
@@ -141,11 +142,13 @@ private fun GamePanel(modifier: Modifier = Modifier) {
     LaunchedEffect(selectedVersion?.id) {
         val current = selectedVersion
         installPlan = null
+        launchArguments = null
         planError = false
         if (current != null) {
             planLoading = true
             try {
                 installPlan = createMinecraftInstallPlan(current, launcherPlatform.targetOs, launcherPlatform.architecture)
+                launchArguments = fetchMinecraftLaunchArguments(current, launcherPlatform)
             } catch (_: Exception) {
                 planError = true
             } finally {
@@ -231,6 +234,9 @@ private fun GamePanel(modifier: Modifier = Modifier) {
                         color = Gold,
                         fontSize = 10.sp
                     )
+                }
+                launchArguments?.let { args ->
+                    Text("Launch metadata: ${args.jvmArguments.size} JVM args • ${args.gameArguments.size} game args • ${if (args.usesModernArgumentFormat) "Modern" else "Legacy"} format", color = Muted, fontSize = 9.sp)
                 }
             }
             Box(Modifier.fillMaxWidth().background(Color(0xFF55452A), RoundedCornerShape(10.dp))
