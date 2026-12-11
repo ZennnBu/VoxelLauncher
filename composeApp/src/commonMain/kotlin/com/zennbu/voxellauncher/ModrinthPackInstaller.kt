@@ -3,10 +3,6 @@ package com.zennbu.voxellauncher
 import kotlinx.serialization.json.*
 
 data class ImportedModpackProfile(val name:String,val gameVersion:String,val loaders:List<String>,val directory:String,val installedFiles:Int)
-expect suspend fun platformReadTextFile(path:String):String
-expect suspend fun platformCopyDirectory(sourcePath:String,destinationPath:String)
-expect suspend fun platformVerifyFileHash(path:String,algorithm:String,expectedHash:String):Boolean
-expect suspend fun platformCreateDirectory(path:String)
 
 private val mrpackJson=Json { ignoreUnknownKeys=true }
 private fun safePackRelativePath(path:String):String {
