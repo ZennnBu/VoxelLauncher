@@ -13,5 +13,5 @@ expect fun defaultMinecraftDirectory(): String
 
 fun isJavaRuntimeCompatible(runtime: JavaRuntimeInfo, requiredMajor: Int?): Boolean {
     if (!runtime.available || runtime.majorVersion == null) return false
-    return requiredMajor == null || runtime.majorVersion >= requiredMajor
+    return requiredMajor == null || runtime.majorVersion == requiredMajor
 }
