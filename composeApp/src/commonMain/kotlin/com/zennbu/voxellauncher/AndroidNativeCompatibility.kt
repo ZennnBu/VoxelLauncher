@@ -27,22 +27,24 @@ data class NativeCompatibilityReport(
     val notes: List<String>
 )
 
+fun normalizeAndroidAbi(abi: String): String = when (abi.lowercase()) {
+    "arm64-v8a", "aarch64", "arm64" -> "arm64-v8a"
+    "armeabi-v7a", "arm" -> "armeabi-v7a"
+    "x86_64", "amd64" -> "x86_64"
+    "x86", "i686" -> "x86"
+    else -> abi.lowercase()
+}
+
 fun assessAndroidNativeArtifacts(
     artifacts: List<AndroidNativeArtifact>,
     deviceAbi: String
 ): NativeCompatibilityReport {
-    val normalizedAbi = when (deviceAbi.lowercase()) {
-        "arm64-v8a", "aarch64", "arm64" -> "arm64-v8a"
-        "armeabi-v7a", "arm" -> "armeabi-v7a"
-        "x86_64", "amd64" -> "x86_64"
-        "x86", "i686" -> "x86"
-        else -> deviceAbi.lowercase()
-    }
+    val normalizedAbi = normalizeAndroidAbi(deviceAbi)
     val missing = mutableListOf<String>()
     val rejected = mutableListOf<String>()
     val notes = mutableListOf<String>()
     artifacts.forEach { artifact ->
-        if (artifact.abi != normalizedAbi) {
+        if (normalizeAndroidAbi(artifact.abi) != normalizedAbi) {
             rejected += "${artifact.component}: ABI ${artifact.abi} does not match ${normalizedAbi}."
         } else if (!artifact.packaged) {
             missing += artifact.component
