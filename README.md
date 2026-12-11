@@ -183,3 +183,15 @@ Desktop also reports its OS, architecture, JVM memory and available filesystem s
 - Added renderer package manifest validation for ABI, API level, HTTPS source, SHA-256 and license attribution. No GL4ES, LTW, Zink, Turnip or Freedreno binary is included by this change.
 - Added conservative Forge Android compatibility assessment. Forge remains blocked until Android installer execution and a compatible Android JVM are actually validated.
 - **Not yet complete:** no Android JVM distribution is bundled or configured in a live catalog; no LWJGL Android bridge or graphics driver binaries are packaged; PLAY is not connected to the Android process bridge; no physical-device test has been completed.
+
+
+## Android Runtime Manager (new)
+
+- Added a pinned ARM64 Android OpenJDK catalog for Java 17, 21 and 25. The archive URLs, exact byte sizes and SHA-256 digests are taken from the upstream AngelAuraMC OpenJDK build project's GitHub Releases API. This is a community-built Android runtime distribution, not a Mojang or Microsoft runtime.
+- Added TAR.XZ extraction with path containment checks, bounded expanded size, symlink validation, staged publication and rollback protection. Downloads can be cancelled; cancellation removes temporary archive/staging data. Failed downloads can be retried from the Runtime Manager.
+- Added a horizontal-launcher Runtime Manager screen with Java-version selection, download progress, cancel/retry and an automatic `java -version` smoke test after installation.
+- Added Android JVM argument preparation for memory limits, native library path, game home and temporary directory.
+- Added a native-library hash/load probe and tightened compatibility checks so Android GLFW and OpenAL are required in addition to the JVM and LWJGL bridge.
+- Renderer options other than Auto are locked until their actual native packages are installed and verified.
+
+**Still blocked / not complete:** the upstream runtime packages are catalogued and installable in source, but the runtime manager has not yet passed CI or a physical-device install test. No compatible LWJGL/GLFW or OpenAL native binaries are packaged, no GLFW surface/input bridge is implemented, no audio playback test has passed, and no third-party graphics backend is integrated. Android Minecraft PLAY remains disabled.
