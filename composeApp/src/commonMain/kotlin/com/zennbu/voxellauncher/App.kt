@@ -577,26 +577,26 @@ private fun SettingsPanel(
         Text("GRAPHICS RENDERER", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
         Text("Choose a rendering backend", color = Muted, fontSize = 9.sp)
         RendererOption("Auto", "Recommended default", selectedRenderer == "Auto") { onRendererChange("Auto") }
-        RendererOption("Holy GL4ES", "OpenGL ES translation", selectedRenderer == "Holy GL4ES") { onRendererChange("Holy GL4ES") }
-        RendererOption("LTW", "OpenGL translation", selectedRenderer == "LTW") { onRendererChange("LTW") }
-        RendererOption("Freedreno", "Mesa desktop OpenGL • Adreno", selectedRenderer == "Freedreno") { onRendererChange("Freedreno") }
-        RendererOption("Zink", "OpenGL over Vulkan • compatible GPUs", selectedRenderer == "Zink") { onRendererChange("Zink") }
-        RendererOption("Turnip", "Vulkan driver • supported Adreno", selectedRenderer == "Turnip") { onRendererChange("Turnip") }
+        RendererOption("Holy GL4ES", "Unavailable until Android native package is installed", selectedRenderer == "Holy GL4ES", enabled = false) { onRendererChange("Holy GL4ES") }
+        RendererOption("LTW", "Unavailable until Android native package is installed", selectedRenderer == "LTW", enabled = false) { onRendererChange("LTW") }
+        RendererOption("Freedreno", "Unavailable until Android native package is installed", selectedRenderer == "Freedreno", enabled = false) { onRendererChange("Freedreno") }
+        RendererOption("Zink", "Unavailable until Android native package is installed", selectedRenderer == "Zink", enabled = false) { onRendererChange("Zink") }
+        RendererOption("Turnip", "Unavailable until Android native package is installed", selectedRenderer == "Turnip", enabled = false) { onRendererChange("Turnip") }
         DeviceDiagnosticsPanel()
         Spacer(Modifier.weight(1f))
-        Text("Renderer selection is a UI preference only. Native graphics backends are not integrated yet.",
+        Text("Only Auto is selectable until a renderer binary is packaged, license-checked and loaded successfully. No third-party renderer is currently integrated.",
             color = Muted, fontSize = 9.sp)
     }
 }
 
 @Composable
-private fun RendererOption(name: String, detail: String, selected: Boolean, onSelect: () -> Unit) {
+private fun RendererOption(name: String, detail: String, selected: Boolean, enabled: Boolean = true, onSelect: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(if (selected) Color(0xFF282116) else PanelAlt, RoundedCornerShape(8.dp))
         .border(1.dp, if (selected) Gold else Color(0xFF302C26), RoundedCornerShape(8.dp))
-        .clickable(onClick = onSelect).padding(horizontal = 9.dp, vertical = 7.dp),
+        .clickable(enabled = enabled, onClick = onSelect).padding(horizontal = 9.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(name, color = if (selected) Gold else White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(name, color = if (!enabled) Muted else if (selected) Gold else White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             Text(detail, color = Muted, fontSize = 8.sp)
         }
         Text(if (selected) "●" else "○", color = if (selected) Gold else Muted, fontSize = 12.sp)
