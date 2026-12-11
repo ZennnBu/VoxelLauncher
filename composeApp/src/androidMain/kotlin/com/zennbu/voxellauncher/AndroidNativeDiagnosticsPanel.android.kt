@@ -1,5 +1,6 @@
 package com.zennbu.voxellauncher
 
+import android.content.Intent
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.SurfaceHolder
@@ -123,6 +124,19 @@ fun AndroidNativeDiagnosticsPanel() {
             }
         )
         Text(surfaceStatus, color = androidx.compose.ui.graphics.Color(0xFFF4F1EA), fontSize = 9.sp)
+        Button(
+            enabled = File(runtimeNativeDir, "libSDL3.so").isFile,
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        Intent(context, VoxelGameActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }.onFailure { surfaceStatus = "SDL host could not start: ${it.message}" }
+            }
+        ) {
+            Text("OPEN SDL3 + VULKAN HOST TEST")
+        }
         Button(
             enabled = !audioBusy && runtimeNativeDir.isDirectory && File(runtimeNativeDir, "libopenal.so").isFile,
             onClick = {
