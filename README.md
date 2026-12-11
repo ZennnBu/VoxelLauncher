@@ -171,3 +171,15 @@ Desktop also reports its OS, architecture, JVM memory and available filesystem s
 - Android runtime detection now reports staged runtime metadata but deliberately keeps `available=false` until Android linker compatibility and JVM startup are proven. It does not execute downloaded binaries or accept a desktop JRE as Android-ready.
 - Added exact Forge Maven installer artifact validation for a requested Minecraft/Forge version, beyond relying only on recommended/latest promotion aliases.
 - These are runtime/compatibility groundwork, not completed Android Java installation, native bridge, renderer drivers, or Forge installer execution on Android.
+
+
+## Android runtime and native execution groundwork (latest)
+
+- Added a catalog package model that accepts only HTTPS ARM64 Android runtime packages with an independently supplied SHA-256 digest, exact archive size and matching required Java major.
+- Added an Android installer that downloads to a temporary file, checks redirect protocol, byte count and SHA-256, extracts into a staging directory with path traversal and expanded-size limits, validates Java release metadata, and publishes the runtime without discarding the previous version on failure.
+- Runtime layout detection recognizes common server-JVM library locations. The installer does not claim that a runtime is ready merely because its files exist.
+- Added an on-device `java -version` smoke-test function. A successful probe is required before runtime startup can be considered validated; Minecraft launch still additionally requires verified LWJGL/native libraries and renderer support.
+- Added Android native dependency/ABI assessment, a gated process-launch request and a process bridge restricted to launcher-managed runtime and game directories.
+- Added renderer package manifest validation for ABI, API level, HTTPS source, SHA-256 and license attribution. No GL4ES, LTW, Zink, Turnip or Freedreno binary is included by this change.
+- Added conservative Forge Android compatibility assessment. Forge remains blocked until Android installer execution and a compatible Android JVM are actually validated.
+- **Not yet complete:** no Android JVM distribution is bundled or configured in a live catalog; no LWJGL Android bridge or graphics driver binaries are packaged; PLAY is not connected to the Android process bridge; no physical-device test has been completed.
