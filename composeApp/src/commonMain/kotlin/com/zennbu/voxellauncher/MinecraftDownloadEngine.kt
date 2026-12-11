@@ -37,8 +37,8 @@ suspend fun downloadMinecraftInstallPlan(
         plan.client?.let {
             add(it.copy(relativePath = "versions/${plan.versionId}/${plan.versionId}.jar"))
         }
-        addAll(plan.libraries)
-        addAll(plan.nativeLibraries)
+        addAll(plan.libraries.map { it.copy(relativePath = "libraries/\${it.relativePath}") })
+        addAll(plan.nativeLibraries.map { it.copy(relativePath = "libraries/\${it.relativePath}") })
         plan.assetIndex?.let { add(it) }
         addAll(plan.assetObjects)
     }.distinctBy { it.relativePath ?: it.url }
