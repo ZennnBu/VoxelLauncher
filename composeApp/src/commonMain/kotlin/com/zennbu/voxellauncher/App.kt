@@ -65,6 +65,67 @@ fun App() {
 }
 
 @Composable
+private fun VersionBrowserScreen(modifier: Modifier = Modifier) {
+    var versions by remember { mutableStateOf<List<MinecraftVersion>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("All") }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun refresh() {
+        scope.launch {
+            loading = true
+            error = null
+            try { versions = fetchMinecraftVersions() }
+            catch (e: Exception) { error = e.message ?: "Could not load Mojang versions." }
+            finally { loading = false }
+        }
+    }
+    LaunchedEffect(Unit) { refresh() }
+    val visible = versions.filter { version ->
+        (filter == "All" || version.type.equals(filter, true)) &&
+            version.id.contains(query.trim(), ignoreCase = true)
+    }
+    Column(modifier.background(Panel, RoundedCornerShape(18.dp))
+        .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("MINECRAFT VERSIONS", color = Gold, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+        Text("Browse official versions from Mojang's manifest.", color = Muted, fontSize = 11.sp)
+        androidx.compose.material3.OutlinedTextField(
+            value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+            singleLine = true, label = { Text("Search version ID") }
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All", "release", "snapshot").forEach { option ->
+                val selected = filter == option
+                Text(option.uppercase(), color = if (selected) Background else White,
+                    modifier = Modifier.background(if (selected) Gold else PanelAlt, RoundedCornerShape(8.dp))
+                        .clickable { filter = option }.padding(horizontal = 13.dp, vertical = 8.dp),
+                    fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.weight(1f))
+            Text("REFRESH", color = Gold, modifier = Modifier.clickable { refresh() }.padding(8.dp), fontSize = 9.sp)
+        }
+        error?.let { Text(it, color = Color(0xFFE09A83), fontSize = 10.sp) }
+        Text(if (loading) "Loading Mojang manifest…" else "${visible.size} versions shown • ${versions.size} total",
+            color = Muted, fontSize = 9.sp)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(visible, key = { it.id }) { version ->
+                Row(Modifier.fillMaxWidth().background(PanelAlt, RoundedCornerShape(9.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(version.id, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(version.type.uppercase(), color = Muted, fontSize = 9.sp)
+                    }
+                    Text("MOJANG", color = Gold, fontSize = 8.sp, letterSpacing = 1.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun Sidebar(selectedSection: String, onSelect: (String) -> Unit) {
     Column(Modifier.width(190.dp).fillMaxHeight().background(Panel, RoundedCornerShape(18.dp))
         .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(18.dp),
