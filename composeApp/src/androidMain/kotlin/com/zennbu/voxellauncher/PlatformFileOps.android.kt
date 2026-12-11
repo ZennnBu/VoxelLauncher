@@ -105,3 +105,45 @@ actual suspend fun platformExtractZip(
         }
     }
 }
+
+actual suspend fun platformReadTextFile(path: String): String = withContext(Dispatchers.IO) {
+    val root = launcherFilesRoot().canonicalFile
+    val file = File(root, path).canonicalFile
+    check(file.path.startsWith(root.path + File.separator)) { "Unsafe read path" }
+    file.readText()
+}
+
+actual suspend fun platformCopyDirectory(sourcePath: String, destinationPath: String) = withContext(Dispatchers.IO) {
+    val root = launcherFilesRoot().canonicalFile
+    val source = File(root, sourcePath).canonicalFile
+    val destination = File(root, destinationPath).canonicalFile
+    check(source.path.startsWith(root.path + File.separator) && destination.path.startsWith(root.path + File.separator)) {
+        "Unsafe directory copy path"
+    }
+    if (!source.exists()) return@withContext
+    source.walkTopDown().forEach { entry ->
+        val relative = entry.relativeTo(source).path
+        val target = File(destination, relative).canonicalFile
+        check(target.path.startsWith(destination.path + File.separator) || target == destination) { "Unsafe override path" }
+        if (entry.isDirectory) target.mkdirs() else {
+            target.parentFile?.mkdirs()
+            entry.copyTo(target, overwrite = true)
+        }
+    }
+}
+
+actual suspend fun platformVerifyFileHash(path: String, algorithm: String, expectedHash: String): Boolean = withContext(Dispatchers.IO) {
+    val root = launcherFilesRoot().canonicalFile
+    val file = File(root, path).canonicalFile
+    check(file.path.startsWith(root.path + File.separator)) { "Unsafe hash path" }
+    val digest = MessageDigest.getInstance(algorithm)
+    file.inputStream().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    digest.digest().joinToString("") { "%02x".format(it) }.equals(expectedHash, ignoreCase = true)
+}
