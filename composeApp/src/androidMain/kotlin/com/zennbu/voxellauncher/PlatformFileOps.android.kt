@@ -9,7 +9,7 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
-private fun launcherFilesRoot(): File =
+internal fun launcherFilesRoot(): File =
     VoxelLauncherApplication.context.filesDir
 
 actual suspend fun platformDownloadFile(
@@ -85,7 +85,7 @@ actual suspend fun platformExtractZip(
     val appRoot = launcherFilesRoot().canonicalFile
     check(root.path.startsWith(appRoot.path + File.separator)) { "Unsafe native directory" }
     root.mkdirs()
-    ZipInputStream(File(launcherFilesRoot().resolve(archivePath).inputStream().buffered()).use { it }).use { zip ->
+    ZipInputStream(launcherFilesRoot().resolve(archivePath).inputStream().buffered()).use { zip ->
         while (true) {
             val entry = zip.nextEntry ?: break
             val name = entry.name.replace('\\', '/')
