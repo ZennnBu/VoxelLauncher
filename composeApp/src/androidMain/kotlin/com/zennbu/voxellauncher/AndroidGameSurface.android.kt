@@ -98,8 +98,22 @@ fun AndroidGameSurface(
 
                 setOnKeyListener { _, keyCode, event ->
                     currentKey.value(keyCode, event.action, event.unicodeChar)
-                    val state = if (event.action == KeyEvent.ACTION_UP) KeyCodes.GLFW_RELEASE else KeyCodes.GLFW_PRESS
-                    GLFW.sendRawKeyEvent(keyCode, state, event.metaState, event.unicodeChar.toChar())
+                    when (event.action) {
+                        KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP -> {
+                            val state = if (event.action == KeyEvent.ACTION_UP) {
+                                KeyCodes.GLFW_RELEASE
+                            } else {
+                                KeyCodes.GLFW_PRESS
+                            }
+                            GLFW.sendRawKeyEvent(keyCode, state, event.metaState, event.unicodeChar.toChar())
+                        }
+                        KeyEvent.ACTION_MULTIPLE -> {
+                            val typed = event.characters
+                            if (!typed.isNullOrEmpty()) {
+                                GLFW.sendBulkUnicodeEvent(typed, event.metaState)
+                            }
+                        }
+                    }
                     true
                 }
 
