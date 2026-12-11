@@ -29,7 +29,7 @@ fun probeAndLoadAndroidNativeLibraries(
 
     val loaded = mutableListOf<String>()
     val failures = mutableListOf<String>()
-    artifacts.filter { it.abi == deviceAbi && it.packaged }.forEach { artifact ->
+    artifacts.filter { normalizeAndroidAbi(it.abi) == normalizeAndroidAbi(deviceAbi) && it.packaged }.forEach { artifact ->
         artifact.libraryNames.forEach { name ->
             if (!name.matches(Regex("lib[A-Za-z0-9_.+-]+\\.so"))) {
                 failures += "${artifact.component}: invalid library filename."
@@ -38,6 +38,11 @@ fun probeAndLoadAndroidNativeLibraries(
             val file = File(directory, name).canonicalFile
             if (!file.path.startsWith(directory.path + File.separator) || !file.isFile) {
                 failures += "$name: native library file is missing."
+                return@forEach
+            }
+            val expectedHash = artifact.sha256
+            if (expectedHash.isNullOrBlank() || !expectedHash.matches(Regex("^[a-fA-F0-9]{64}$"))) {
+                failures += "$name: package manifest has no valid SHA-256."
                 return@forEach
             }
             val actualHash = file.inputStream().use { input ->
@@ -50,7 +55,7 @@ fun probeAndLoadAndroidNativeLibraries(
                 }
                 digest.digest().joinToString("") { "%02x".format(it) }
             }
-            if (!actualHash.equals(artifact.sha256, ignoreCase = true)) {
+            if (!actualHash.equals(expectedHash, ignoreCase = true)) {
                 failures += "$name: SHA-256 mismatch."
                 return@forEach
             }
