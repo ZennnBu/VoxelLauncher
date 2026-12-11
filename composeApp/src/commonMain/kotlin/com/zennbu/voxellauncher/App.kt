@@ -642,6 +642,11 @@ private fun DeviceDiagnosticsPanel() {
         Text("GPU: ${info.gpuRenderer}", color = White, fontSize = 8.sp, maxLines = 1)
         Text("OpenGL: ${info.openGlVersion}", color = Muted, fontSize = 8.sp, maxLines = 1)
         Text("Vulkan hardware: ${if (info.vulkanAvailable) "Detected" else "Not detected"}", color = Muted, fontSize = 8.sp)
+        val preflight = evaluateAndroidLaunchPreflight(info, null, 0L)
+        Text(if (preflight.ready) "Android preflight: READY" else "Android preflight: BLOCKED",
+            color = if (preflight.ready) Gold else Color(0xFFE0B56C), fontSize = 8.sp)
+        preflight.blockers.forEach { Text("• $it", color = Color(0xFFE09A83), fontSize = 7.sp, maxLines = 2) }
+        preflight.warnings.forEach { Text("• $it", color = Muted, fontSize = 7.sp, maxLines = 2) }
         Text(info.graphicsStatus, color = Muted, fontSize = 7.sp, maxLines = 2)
     }
 }
