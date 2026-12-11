@@ -27,8 +27,8 @@ suspend fun installAndroidRuntimePackage(
     requiredJavaMajor: Int?,
     onProgress: (Long, Long) -> Unit = {}
 ): AndroidRuntimeInstallResult = withContext(Dispatchers.IO) {
-    val check = validateAndroidRuntimePackage(runtime, deviceArchitecture, requiredJavaMajor)
-    require(check.accepted) { check.reasons.joinToString(" ") }
+    val packageCheck = validateAndroidRuntimePackage(runtime, deviceArchitecture, requiredJavaMajor)
+    require(packageCheck.accepted) { packageCheck.reasons.joinToString(" ") }
 
     val root = VoxelLauncherApplication.context.filesDir.canonicalFile
     val runtimeRoot = File(root, "runtimes").canonicalFile
