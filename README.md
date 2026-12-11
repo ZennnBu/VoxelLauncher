@@ -140,3 +140,12 @@ Profile selection is still local management state; it does not yet switch the Mi
 - Base-game files are shared in the launcher's standard versions/libraries/assets directories; profile-specific mods, resource packs, saves and configuration remain isolated in the profile game directory.
 - Settings now reads the required Java major version from the selected Minecraft version metadata and installs that matching Temurin runtime instead of always installing Java 21. Java 21 remains the fallback only while version metadata is unavailable.
 - This feature set has not been compiled or device-tested yet. Android game execution and Android-compatible native/runtime integration remain unavailable.
+
+### Follow-up batch: automatic profile and runtime setup
+- The launcher now reads the active profile's Minecraft version when the dashboard first loads and selects that exact Mojang version automatically (falling back to the latest release when no active profile/version is available).
+- Java installation now follows the selected Minecraft version's required major version instead of always choosing Java 21. The Settings panel reports the detected requirement.
+- After a managed Java installation completes, the dashboard refreshes Java runtime detection so PLAY does not remain stuck with a stale pre-install runtime snapshot.
+- Each imported Modrinth profile now tracks base-game installation state. Profiles can install or repair their exact Minecraft base version from Mojang's official manifest, with per-file progress and post-download verification.
+- If the shared base-game version already exists and passes verification, profile setup reuses it rather than downloading the same client, libraries and assets again.
+- The shared base-game files remain in the standard launcher directories; profile-specific mods, resource packs, saves and configuration remain in the profile's own game directory.
+- These changes are source-level implementation only; compilation and real launch tests have not been run.
