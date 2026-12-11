@@ -60,3 +60,25 @@ fun evaluateAndroidLaunchPreflight(
     if (!diagnostics.javaLaunchSupported) blockers += "Android Java runtime and game-process integration are not installed."
     return AndroidLaunchPreflight(blockers.isEmpty(), blockers, warnings)
 }
+
+
+/**
+ * Mojang desktop native archives are not Android NDK libraries.
+ * An ABI match alone never makes a Linux .so compatible with Android.
+ */
+fun isNativeLibraryCompatibleWithPlatform(platform: LauncherPlatform, classifier: String): Boolean {
+    if (classifier.isBlank() || platform.isAndroid) return false
+    val value = classifier.lowercase()
+    val archMatches = when (platform.architecture.lowercase()) {
+        "aarch64", "arm64-v8a" -> value.contains("arm64") || value.contains("aarch64")
+        "x86_64", "amd64" -> value.contains("64")
+        "x86", "i386", "i686" -> value.contains("32") || value.contains("x86")
+        else -> value.contains(platform.architecture.lowercase())
+    }
+    val osMatches = when (platform.targetOs) {
+        MinecraftTargetOs.WINDOWS -> value.contains("windows") || value.contains("win")
+        MinecraftTargetOs.OSX -> value.contains("osx") || value.contains("mac")
+        MinecraftTargetOs.LINUX -> value.contains("linux")
+    }
+    return archMatches && osMatches
+}
