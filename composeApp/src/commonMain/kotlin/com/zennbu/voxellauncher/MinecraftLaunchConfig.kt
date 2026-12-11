@@ -34,7 +34,9 @@ private val launchPlaceholder = Regex("\\$\\{([^}]+)}")
 fun prepareMinecraftLaunch(
     metadata: MinecraftLaunchArguments,
     plan: MinecraftInstallPlan,
-    context: MinecraftLaunchContext
+    context: MinecraftLaunchContext,
+    minimumMemoryMb: Int = 512,
+    maximumMemoryMb: Int = 4096
 ): PreparedMinecraftLaunch {
     val classpathEntries = plan.libraries.mapNotNull { it.relativePath }.map { path ->
         context.librariesDirectory.trimEnd('/', '\\\\') + "/" + path
@@ -68,9 +70,14 @@ fun prepareMinecraftLaunch(
         replacements[match.groupValues[1]] ?: match.value
     }
 
+    val safeMinimum = minimumMemoryMb.coerceAtLeast(512)
+    val safeMaximum = maximumMemoryMb.coerceAtLeast(safeMinimum)
+    val configuredJvmArguments = metadata.jvmArguments.filterNot { it.startsWith("-Xms") || it.startsWith("-Xmx") } +
+        listOf("-Xms${safeMinimum}M", "-Xmx${safeMaximum}M")
+
     return PreparedMinecraftLaunch(
         mainClass = metadata.mainClass,
-        jvmArguments = metadata.jvmArguments.map(::resolve),
+        jvmArguments = configuredJvmArguments.map(::resolve),
         gameArguments = metadata.gameArguments.map(::resolve),
         classpathEntries = classpathEntries,
         unresolvedPlaceholders = unresolved
