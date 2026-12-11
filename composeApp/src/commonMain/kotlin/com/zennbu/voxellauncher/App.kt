@@ -4,7 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -15,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 private val Background = Color(0xFF090909)
 private val Panel = Color(0xFF141414)
@@ -44,12 +49,9 @@ fun App() {
 
 @Composable
 private fun Sidebar() {
-    Column(
-        Modifier.width(190.dp).fillMaxHeight()
-            .background(Panel, RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
+    Column(Modifier.width(190.dp).fillMaxHeight().background(Panel, RoundedCornerShape(18.dp))
+        .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.SpaceBetween) {
         Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("VOXEL", color = Gold, fontSize = 25.sp, fontWeight = FontWeight.Black)
@@ -67,11 +69,8 @@ private fun Sidebar() {
 
 @Composable
 private fun NavItem(label: String, selected: Boolean = false) {
-    Row(
-        Modifier.fillMaxWidth().background(if (selected) PanelAlt else Color.Transparent, RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(Modifier.fillMaxWidth().background(if (selected) PanelAlt else Color.Transparent, RoundedCornerShape(10.dp))
+        .padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selected) {
             Box(Modifier.width(3.dp).height(17.dp).background(Gold, RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(9.dp))
@@ -95,27 +94,81 @@ private fun Header() {
 
 @Composable
 private fun GamePanel(modifier: Modifier = Modifier) {
-    Column(
-        modifier.background(Panel, RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(22.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
+    var versions by remember { mutableStateOf<List<MinecraftVersion>>(emptyList()) }
+    var selectedVersion by remember { mutableStateOf<MinecraftVersion?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun refreshVersions() {
+        scope.launch {
+            loading = true
+            errorMessage = null
+            try {
+                versions = fetchMinecraftVersions()
+                if (selectedVersion == null) selectedVersion = versions.firstOrNull { it.type == "release" }
+            } catch (_: Exception) {
+                errorMessage = "Could not load Mojang version list. Check internet and retry."
+            } finally {
+                loading = false
+            }
+        }
+    }
+    LaunchedEffect(Unit) { refreshVersions() }
+
+    Column(modifier.background(Panel, RoundedCornerShape(18.dp))
+        .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(22.dp),
+        verticalArrangement = Arrangement.SpaceBetween) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("MINECRAFT", color = Gold, fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
             Text("Java Edition", color = White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text("Select a version and get ready to play.", color = Muted, fontSize = 13.sp)
+            Text("Choose an official game version.", color = Muted, fontSize = 13.sp)
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("GAME VERSION", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp)
-            Box(Modifier.fillMaxWidth().background(PanelAlt, RoundedCornerShape(10.dp))
-                .border(1.dp, Color(0xFF3A3327), RoundedCornerShape(10.dp)).padding(15.dp)) {
-                Text("Choose Minecraft version", color = White, fontSize = 13.sp)
+            Box {
+                Row(Modifier.fillMaxWidth().background(PanelAlt, RoundedCornerShape(10.dp))
+                    .border(1.dp, Color(0xFF3A3327), RoundedCornerShape(10.dp))
+                    .clickable(enabled = versions.isNotEmpty()) { expanded = true }.padding(15.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(selectedVersion?.id ?: if (loading) "Loading versions..." else "Select a version",
+                            color = White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(selectedVersion?.type?.uppercase() ?: "OFFICIAL MOJANG MANIFEST",
+                            color = Muted, fontSize = 9.sp)
+                    }
+                    Text("⌄", color = Gold, fontSize = 20.sp)
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+                    modifier = Modifier.heightIn(max = 360.dp).background(PanelAlt)) {
+                    LazyColumn(Modifier.width(300.dp).heightIn(max = 340.dp)) {
+                        items(versions, key = { it.id }) { version ->
+                            DropdownMenuItem(text = {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(version.id, color = White)
+                                    Text(version.type, color = Muted, fontSize = 10.sp)
+                                }
+                            }, onClick = { selectedVersion = version; expanded = false })
+                        }
+                    }
+                }
             }
-            Box(Modifier.fillMaxWidth().background(Gold, RoundedCornerShape(10.dp)).padding(vertical = 15.dp),
-                contentAlignment = Alignment.Center) {
-                Text("PLAY", color = Color(0xFF17120A), fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            if (errorMessage != null) {
+                Text(errorMessage!!, color = Color(0xFFE09A83), fontSize = 10.sp)
+                Text("RETRY", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { refreshVersions() }.padding(vertical = 4.dp))
+            } else {
+                Text(if (loading) "Connecting to Mojang..." else "${versions.size} versions received from Mojang",
+                    color = Muted, fontSize = 10.sp)
             }
-            Text("Interface preview — installation and game launch are not connected yet.", color = Muted, fontSize = 10.sp)
+            Box(Modifier.fillMaxWidth().background(Color(0xFF55452A), RoundedCornerShape(10.dp))
+                .padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
+                Text("INSTALL / PLAY — COMING NEXT", color = Color(0xFFD7C6A5), fontSize = 12.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            }
+            Text("Version selection is connected. Game files and launching are not implemented yet.",
+                color = Muted, fontSize = 10.sp)
         }
     }
 }
@@ -123,43 +176,34 @@ private fun GamePanel(modifier: Modifier = Modifier) {
 @Composable
 private fun SettingsPanel(modifier: Modifier = Modifier) {
     var selectedRenderer by remember { mutableStateOf("Auto") }
-
-    Column(
-        modifier.background(Panel, RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(15.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
+    Column(modifier.background(Panel, RoundedCornerShape(18.dp))
+        .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text("QUICK SETTINGS", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         SettingValue("Loader", "Vanilla")
         SettingValue("Java runtime", "Auto detect")
         SettingValue("Memory", "Auto")
-
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF302C26)))
         Text("GRAPHICS RENDERER", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
         Text("Choose a rendering backend", color = Muted, fontSize = 9.sp)
-
         RendererOption("Auto", "Recommended default", selectedRenderer == "Auto") { selectedRenderer = "Auto" }
         RendererOption("Holy GL4ES", "OpenGL ES translation", selectedRenderer == "Holy GL4ES") { selectedRenderer = "Holy GL4ES" }
         RendererOption("LTW", "OpenGL translation", selectedRenderer == "LTW") { selectedRenderer = "LTW" }
         RendererOption("Freedreno", "Mesa desktop OpenGL • Adreno", selectedRenderer == "Freedreno") { selectedRenderer = "Freedreno" }
         RendererOption("Zink", "OpenGL over Vulkan • compatible GPUs", selectedRenderer == "Zink") { selectedRenderer = "Zink" }
         RendererOption("Turnip", "Vulkan driver • supported Adreno", selectedRenderer == "Turnip") { selectedRenderer = "Turnip" }
-
         Spacer(Modifier.weight(1f))
-        Text("Renderer selection is a UI preference only. Native graphics backends are not integrated yet.", color = Muted, fontSize = 9.sp)
+        Text("Renderer selection is a UI preference only. Native graphics backends are not integrated yet.",
+            color = Muted, fontSize = 9.sp)
     }
 }
 
 @Composable
 private fun RendererOption(name: String, detail: String, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .background(if (selected) Color(0xFF282116) else PanelAlt, RoundedCornerShape(8.dp))
-            .border(1.dp, if (selected) Gold else Color(0xFF302C26), RoundedCornerShape(8.dp))
-            .clickable(onClick = onSelect)
-            .padding(horizontal = 9.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Row(Modifier.fillMaxWidth().background(if (selected) Color(0xFF282116) else PanelAlt, RoundedCornerShape(8.dp))
+        .border(1.dp, if (selected) Gold else Color(0xFF302C26), RoundedCornerShape(8.dp))
+        .clickable(onClick = onSelect).padding(horizontal = 9.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(name, color = if (selected) Gold else White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             Text(detail, color = Muted, fontSize = 8.sp)
