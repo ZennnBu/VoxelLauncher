@@ -7,15 +7,19 @@ An original, landscape-first launcher for **Minecraft: Java Edition**.
 - Windows and Linux desktop
 
 ## Product scope
-- Official Minecraft Java version manifest and game installation
-- Vanilla launch
-- Fabric and Forge installation
-- Java runtime detection and management
-- Basic memory allocation
+- Fetch the official Mojang Minecraft Java version manifest
+- Select release, snapshot, and other manifest-listed versions
+- Vanilla launch foundation
+- Fabric and Forge installation (planned)
+- Java runtime detection and management (planned)
+- Basic memory allocation (planned)
 - Original matte-black and metallic-gold landscape dashboard
 - Android graphics backend selection design: Auto, Holy GL4ES, LTW, Freedreno, Zink, and Turnip
 
 No Bedrock edition and no unrelated entertainment or social features.
+
+## Version manifest
+The app requests Mojang's public version manifest over HTTPS and displays version IDs and manifest types. The selected version currently exists only in UI state; downloading version metadata, libraries, assets, game files, and launching the Java process are not implemented yet. Android internet permission is declared.
 
 ## Graphics backend notes
 The renderer selector currently records an in-memory UI preference only. Native renderer libraries, GPU capability checks, driver packaging, and game-process integration are not implemented yet. Minecraft Java's normal desktop rendering path is OpenGL. Vulkan-related options such as Zink or Turnip require compatible native graphics components and supported devices; selecting a label alone does not enable Vulkan.
@@ -27,9 +31,9 @@ VoxelLauncher uses its own layout, branding, icons, and visual assets. It is not
 
 ## Project structure
 - `composeApp/` — shared Compose UI for Android and desktop
-- `composeApp/src/commonMain/` — shared dashboard
+- `composeApp/src/commonMain/` — shared dashboard and Mojang manifest client
 - `composeApp/src/androidMain/` — Android entry point
 - `composeApp/src/desktopMain/` — desktop entry point
 
 ## Build status
-Initial project scaffold with renderer-selection UI. Build has not been run yet.
+Mojang manifest loading has been implemented in source. Build and runtime testing have not yet been run.
