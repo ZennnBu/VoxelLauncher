@@ -54,16 +54,16 @@ fun assessAndroidNativeArtifacts(
             rejected += "${artifact.component}: missing verified SHA-256."
         }
     }
-    if (artifacts.none { it.role == AndroidNativeRole.JVM && it.packaged && it.abi == normalizedAbi }) {
+    if (artifacts.none { it.role == AndroidNativeRole.JVM && it.packaged && normalizeAndroidAbi(it.abi) == normalizedAbi }) {
         missing += "Android JVM"
     }
-    if (artifacts.none { it.role == AndroidNativeRole.LWJGL && it.packaged && it.abi == normalizedAbi }) {
+    if (artifacts.none { it.role == AndroidNativeRole.LWJGL && it.packaged && normalizeAndroidAbi(it.abi) == normalizedAbi }) {
         missing += "Android LWJGL bridge"
     }
-    if (artifacts.none { it.role == AndroidNativeRole.GLFW && it.packaged && it.abi == normalizedAbi }) {
+    if (artifacts.none { it.role == AndroidNativeRole.GLFW && it.packaged && normalizeAndroidAbi(it.abi) == normalizedAbi }) {
         missing += "Android GLFW window/input bridge"
     }
-    if (artifacts.none { it.role == AndroidNativeRole.OPENAL && it.packaged && it.abi == normalizedAbi }) {
+    if (artifacts.none { it.role == AndroidNativeRole.OPENAL && it.packaged && normalizeAndroidAbi(it.abi) == normalizedAbi }) {
         missing += "Android OpenAL audio backend"
     }
     notes += "Mojang desktop native classifiers are not interchangeable with Android NDK libraries."
