@@ -35,6 +35,25 @@ fun App() {
     var minimumMemoryMb by remember { mutableStateOf(512f) }
     var maximumMemoryMb by remember { mutableStateOf(4096f) }
     var selectedSection by remember { mutableStateOf("Overview") }
+    var selectedRenderer by remember { mutableStateOf("Auto") }
+    var preferencesLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        runCatching { platformReadLauncherPreferences() }.getOrNull()?.let { saved ->
+            val values = saved.lineSequence().mapNotNull { line ->
+                val split = line.split("=", limit = 2)
+                if (split.size == 2) split[0].trim() to split[1].trim() else null
+            }.toMap()
+            minimumMemoryMb = (values["minimumMemoryMb"]?.toFloatOrNull() ?: 512f).coerceIn(512f, 8192f)
+            maximumMemoryMb = (values["maximumMemoryMb"]?.toFloatOrNull() ?: 4096f).coerceIn(1024f, 16384f).coerceAtLeast(minimumMemoryMb)
+            selectedRenderer = values["renderer"]?.takeIf { it in listOf("Auto", "Holy GL4ES", "LTW", "Freedreno", "Zink", "Turnip") } ?: "Auto"
+        }
+        preferencesLoaded = true
+    }
+    LaunchedEffect(minimumMemoryMb, maximumMemoryMb, selectedRenderer, preferencesLoaded) {
+        if (preferencesLoaded) runCatching {
+            platformWriteLauncherPreferences("minimumMemoryMb=$minimumMemoryMb\nmaximumMemoryMb=$maximumMemoryMb\nrenderer=$selectedRenderer\n")
+        }
+    }
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = Background) {
             Row(Modifier.fillMaxSize().padding(18.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -50,12 +69,12 @@ fun App() {
                         "Settings" -> SettingsPanel(
                             Modifier.weight(1f).fillMaxWidth(),
                             minimumMemoryMb, maximumMemoryMb,
-                            { minimumMemoryMb = it }, { maximumMemoryMb = it }
+                            { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it }
                         )
                         else -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt())
                             SettingsPanel(Modifier.width(270.dp).fillMaxHeight(), minimumMemoryMb, maximumMemoryMb,
-                                { minimumMemoryMb = it }, { maximumMemoryMb = it })
+                                { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it })
                         }
                     }
                     Footer()
@@ -439,9 +458,10 @@ private fun SettingsPanel(
     minimumMemoryMb: Float,
     maximumMemoryMb: Float,
     onMinimumMemoryChange: (Float) -> Unit,
-    onMaximumMemoryChange: (Float) -> Unit
+    onMaximumMemoryChange: (Float) -> Unit,
+    selectedRenderer: String,
+    onRendererChange: (String) -> Unit
 ) {
-    var selectedRenderer by remember { mutableStateOf("Auto") }
     Column(modifier.background(Panel, RoundedCornerShape(18.dp))
         .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -458,12 +478,12 @@ private fun SettingsPanel(
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF302C26)))
         Text("GRAPHICS RENDERER", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
         Text("Choose a rendering backend", color = Muted, fontSize = 9.sp)
-        RendererOption("Auto", "Recommended default", selectedRenderer == "Auto") { selectedRenderer = "Auto" }
-        RendererOption("Holy GL4ES", "OpenGL ES translation", selectedRenderer == "Holy GL4ES") { selectedRenderer = "Holy GL4ES" }
-        RendererOption("LTW", "OpenGL translation", selectedRenderer == "LTW") { selectedRenderer = "LTW" }
-        RendererOption("Freedreno", "Mesa desktop OpenGL • Adreno", selectedRenderer == "Freedreno") { selectedRenderer = "Freedreno" }
-        RendererOption("Zink", "OpenGL over Vulkan • compatible GPUs", selectedRenderer == "Zink") { selectedRenderer = "Zink" }
-        RendererOption("Turnip", "Vulkan driver • supported Adreno", selectedRenderer == "Turnip") { selectedRenderer = "Turnip" }
+        RendererOption("Auto", "Recommended default", selectedRenderer == "Auto") { onRendererChange("Auto") }
+        RendererOption("Holy GL4ES", "OpenGL ES translation", selectedRenderer == "Holy GL4ES") { onRendererChange("Holy GL4ES") }
+        RendererOption("LTW", "OpenGL translation", selectedRenderer == "LTW") { onRendererChange("LTW") }
+        RendererOption("Freedreno", "Mesa desktop OpenGL • Adreno", selectedRenderer == "Freedreno") { onRendererChange("Freedreno") }
+        RendererOption("Zink", "OpenGL over Vulkan • compatible GPUs", selectedRenderer == "Zink") { onRendererChange("Zink") }
+        RendererOption("Turnip", "Vulkan driver • supported Adreno", selectedRenderer == "Turnip") { onRendererChange("Turnip") }
         Spacer(Modifier.weight(1f))
         Text("Renderer selection is a UI preference only. Native graphics backends are not integrated yet.",
             color = Muted, fontSize = 9.sp)
