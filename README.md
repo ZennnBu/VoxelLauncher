@@ -65,3 +65,21 @@ No desktop compile or desktop package is part of the current CI workflow.
 VoxelLauncher uses its own layout, branding, icons and visual assets. It is not affiliated with Mojang or Microsoft. Microsoft authentication uses official service endpoints; the developer must configure a public Microsoft Entra application Client ID. No client secret should be embedded in the app.
 
 Minecraft files and account authentication must follow applicable official terms and APIs. Local/offline profiles must not be represented as authenticated Microsoft accounts or provide access to online services.
+
+
+## Android rendering groundwork (current)
+
+The Android-only native window path now includes a dedicated EGL render thread,
+surface resize handling, frame scheduling, context-loss recovery, and OpenGL
+capability queries. These are infrastructure primitives only: no Android
+LWJGL/GLFW bridge, native event queue, Minecraft render loop, or Android
+graphics translation binaries are bundled yet.
+
+Native launch preflight combines ABI/API dependency ordering with native
+artifact hash/source compatibility checks. It deliberately blocks Minecraft
+launch while Android JVM/LWJGL/GLFW/OpenAL/graphics components are missing or
+unverified. OpenAL library loading alone is not treated as working audio;
+device/context and playback validation are still outstanding.
+
+The debug APK workflow can produce an installable launcher APK for UI and
+runtime-manager testing. It does not mean Minecraft gameplay is ready.
