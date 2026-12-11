@@ -3,6 +3,8 @@ package com.zennbu.voxellauncher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -67,7 +69,7 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
 
     Column(
         modifier.fillMaxSize().background(Color(0xFF141414), RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(18.dp),
+            .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(18.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("ANDROID JAVA RUNTIME MANAGER", color = Color(0xFFD5A84F), fontSize = 15.sp)
@@ -201,5 +203,7 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
             "This installs verified Java bindings and native libraries only. It does not enable PLAY: the Android SDL Activity host, input JNI bridge, real OpenAL context test and Minecraft Surface/Vulkan lifecycle are still required.",
             color = Color(0xFF96918A), fontSize = 9.sp
         )
+        Spacer(Modifier.height(10.dp))
+        AndroidNativeDiagnosticsPanel()
     }
 }
