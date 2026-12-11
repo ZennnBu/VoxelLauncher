@@ -74,7 +74,9 @@ private fun mavenArtifact(libraryName: String, baseUrl: String): DownloadArtifac
     val coordinate = libraryName.substringBefore('@')
     val extension = libraryName.substringAfter('@', "jar")
     val parts = coordinate.split(':')
-    if (parts.size !in 3..4 || parts.any { it.isBlank() }) return null
+    if (parts.size !in 3..4 || parts.any { part -> part.isBlank() || !part.matches(Regex("[A-Za-z0-9_.+-]{1,160}")) }) return null
+    if (!extension.matches(Regex("[A-Za-z0-9]{1,12}"))) return null
+    require(baseUrl.startsWith("https://", ignoreCase = true)) { "Library repository must use HTTPS." }
     val groupPath = parts[0].replace('.', '/')
     val artifact = parts[1]
     val version = parts[2]
@@ -130,6 +132,18 @@ suspend fun createMinecraftInstallPlan(
             )
         }
 
+        fun validateArtifact(item: DownloadArtifact) {
+            require(item.url.startsWith("https://", ignoreCase = true)) { "${item.name} must use HTTPS." }
+            require(item.size == null || item.size in 0..2_000_000_000L) { "${item.name} has an invalid or excessive file size." }
+            require(item.sha1 == null || item.sha1.matches(Regex("(?i)^[a-f0-9]{40}$"))) { "${item.name} has an invalid SHA-1 value." }
+            item.relativePath?.let { relative ->
+                require(relative.isNotBlank() && !relative.startsWith("/") && \
+                    relative.replace('\\\\', '/').split('/').none { it.isBlank() || it == "." || it == ".." }) {
+                    "${item.name} has an unsafe installation path."
+                }
+            }
+        }
+
         val clientArtifact = artifact(
             "Minecraft client",
             root["downloads"]?.jsonObject?.get("client")?.jsonObject,
@@ -166,7 +180,7 @@ suspend fun createMinecraftInstallPlan(
                     "$libraryName (native)",
                     downloads?.get("classifiers")?.jsonObject?.get(classifier)?.jsonObject,
                     native = true
-                )?.let(natives::add)
+                )?.let { validateArtifact(it); natives.add(it) }
             }
         }
 
@@ -175,7 +189,7 @@ suspend fun createMinecraftInstallPlan(
             "Asset index",
             assetIndexObject,
             assetIndexObject?.get("id")?.jsonPrimitive?.contentOrNull?.let { "assets/indexes/$it.json" }
-        )
+        )?.also(::validateArtifact)
 
         val assetObjects = if (assetIndexArtifact != null) {
             require(assetIndexArtifact.url.startsWith("https://", ignoreCase = true)) { "Asset index must use HTTPS." }
@@ -184,10 +198,14 @@ suspend fun createMinecraftInstallPlan(
                 "Minecraft asset index was empty or exceeded the 128 MB safety limit."
             }
             val indexRoot = installPlanJson.parseToJsonElement(indexBody).jsonObject
-            indexRoot["objects"]?.jsonObject?.mapNotNull { (assetName, value) ->
+            val objects = indexRoot["objects"]?.jsonObject
+            require(objects == null || objects.size <= 100_000) { "Minecraft asset index contains too many objects." }
+            objects?.mapNotNull { (assetName, value) ->
                 val objectData = value.jsonObject
                 val hash = objectData["hash"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
                 val size = objectData["size"]?.jsonPrimitive?.longOrNull
+                require(hash.matches(Regex("(?i)^[a-f0-9]{40}$"))) { "Minecraft asset index contains an invalid object hash." }
+                require(size == null || size in 0..2_000_000_000L) { "Minecraft asset object has an invalid size." }
                 val prefix = hash.take(2)
                 DownloadArtifact(
                     name = assetName,
@@ -196,7 +214,7 @@ suspend fun createMinecraftInstallPlan(
                     size = size,
                     relativePath = "assets/objects/$prefix/$hash"
                 )
-            }.orEmpty()
+            }.orEmpty().also { objects -> objects.forEach(::validateArtifact) }
         } else {
             emptyList()
         }
@@ -205,7 +223,11 @@ suspend fun createMinecraftInstallPlan(
             ?.get("majorVersion")?.jsonPrimitive?.intOrNull
         val allArtifacts = listOfNotNull(clientArtifact, assetIndexArtifact) +
             libraries + natives + assetObjects
-        val knownBytes = allArtifacts.sumOf { it.size ?: 0L }
+        require(allArtifacts.size <= 100_000) { "Minecraft install plan exceeds the 100,000-file safety limit." }
+        allArtifacts.forEach(::validateArtifact)
+        val knownBytes = allArtifacts.fold(0L) { total, item ->
+            Math.addExact(total, item.size ?: 0L)
+        }
 
         MinecraftInstallPlan(
             versionId = root["id"]?.jsonPrimitive?.contentOrNull ?: version.id,
