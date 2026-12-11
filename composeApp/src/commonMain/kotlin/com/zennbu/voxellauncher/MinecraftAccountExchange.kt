@@ -11,15 +11,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import kotlinx.serialization.json.*
 
-data class MinecraftAccountSession(
-    val username: String,
-    val uuid: String,
-    val accessToken: String,
-    val refreshToken: String?,
-    val expiresInSeconds: Long,
-    val userHash: String
-)
-
 private val accountExchangeJson = Json { ignoreUnknownKeys = true }
 
 private suspend fun io.ktor.client.statement.HttpResponse.requireJsonSuccess(stage: String): JsonObject {
