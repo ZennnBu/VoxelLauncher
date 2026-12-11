@@ -20,12 +20,14 @@ FetchContent_Declare(mojoexec
 )
 FetchContent_MakeAvailable(mojoexec)
 
-# The pinned MojoExec revision uses bool/true/false in this C translation unit
-# without including stdbool.h. Force-include the standard header for that file.
-set_source_files_properties(
-    "${mojoexec_SOURCE_DIR}/driver_helper/fake_dlfcn.c"
-    PROPERTIES COMPILE_OPTIONS "-include;stdbool.h"
-)
+# The pinned MojoExec revision uses bool/true/false in fake_dlfcn.c
+# without including stdbool.h. Patch only the fetched build-tree source so the
+# upstream repository remains untouched and the C translation unit is valid.
+set(_mojoexec_fake_dlfcn "${mojoexec_SOURCE_DIR}/driver_helper/fake_dlfcn.c")
+file(READ "${_mojoexec_fake_dlfcn}" _mojoexec_fake_dlfcn_content)
+if(NOT _mojoexec_fake_dlfcn_content MATCHES "#include <stdbool.h>")
+    file(WRITE "${_mojoexec_fake_dlfcn}" "#include <stdbool.h>\n${_mojoexec_fake_dlfcn_content}")
+endif()
 
 FetchContent_Declare(glfw
     GIT_REPOSITORY https://github.com/MojoLauncher/glfw.git
