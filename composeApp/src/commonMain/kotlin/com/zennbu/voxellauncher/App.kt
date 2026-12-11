@@ -40,6 +40,7 @@ fun App() {
     var microsoftClientId by remember { mutableStateOf("") }
     var accountSession by remember { mutableStateOf<MinecraftAccountSession?>(null) }
     var accountStatus by remember { mutableStateOf("Not signed in") }
+    var requiredJavaMajor by remember { mutableStateOf<Int?>(null) }
     var preferencesLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         runCatching { platformReadLauncherPreferences() }.getOrNull()?.let { saved ->
@@ -87,12 +88,12 @@ fun App() {
                         "Settings" -> SettingsPanel(
                             Modifier.weight(1f).fillMaxWidth(),
                             minimumMemoryMb, maximumMemoryMb,
-                            { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it }
+                            { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it }, requiredJavaMajor
                         )
                         else -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt(), accountSession)
+                            GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt(), accountSession) { requiredJavaMajor = it }
                             SettingsPanel(Modifier.width(270.dp).fillMaxHeight(), minimumMemoryMb, maximumMemoryMb,
-                                { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it })
+                                { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it }, requiredJavaMajor)
                         }
                     }
                     Footer()
@@ -215,7 +216,7 @@ private fun Header() {
 }
 
 @Composable
-private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maximumMemoryMb: Int, accountSession: MinecraftAccountSession?) {
+private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maximumMemoryMb: Int, accountSession: MinecraftAccountSession?, onRequiredJavaMajorChange: (Int?) -> Unit) {
     var versions by remember { mutableStateOf<List<MinecraftVersion>>(emptyList()) }
     var selectedVersion by remember { mutableStateOf<MinecraftVersion?>(null) }
     var expanded by remember { mutableStateOf(false) }
@@ -272,6 +273,7 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
             }
         }
     }
+    LaunchedEffect(installPlan?.javaMajorVersion) { onRequiredJavaMajorChange(installPlan?.javaMajorVersion) }
     LaunchedEffect(selectedVersion?.id) {
         val current = selectedVersion
         installPlan = null
@@ -520,7 +522,8 @@ private fun SettingsPanel(
     onMinimumMemoryChange: (Float) -> Unit,
     onMaximumMemoryChange: (Float) -> Unit,
     selectedRenderer: String,
-    onRendererChange: (String) -> Unit
+    onRendererChange: (String) -> Unit,
+    requiredJavaMajor: Int?
 ) {
     Column(modifier.background(Panel, RoundedCornerShape(18.dp))
         .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(15.dp),
@@ -531,18 +534,20 @@ private fun SettingsPanel(
         var runtimeInstalling by remember { mutableStateOf(false) }
         var runtimeMessage by remember { mutableStateOf<String?>(null) }
         SettingValue("Java runtime", detectJavaRuntime().version ?: "Not available")
+        val javaToInstall = requiredJavaMajor ?: 21
+        Text("Minecraft requires Java ${requiredJavaMajor ?: "version not detected"}", color = Muted, fontSize = 9.sp)
         Button(enabled = !runtimeInstalling, onClick = {
             runtimeInstalling = true
-            runtimeMessage = "Resolving Temurin Java 21…"
+            runtimeMessage = "Resolving Temurin Java $javaToInstall…"
             runtimeScope.launch {
                 try {
-                    val installed = installManagedJavaRuntime(21)
+                    val installed = installManagedJavaRuntime(javaToInstall)
                     runtimeMessage = "Installed ${installed.version} • ${installed.executable}"
                 } catch (e: Exception) {
                     runtimeMessage = e.message ?: "Java runtime installation failed."
                 } finally { runtimeInstalling = false }
             }
-        }) { Text(if (runtimeInstalling) "INSTALLING JAVA 21…" else "INSTALL JAVA 21") }
+        }) { Text(if (runtimeInstalling) "INSTALLING JAVA $javaToInstall…" else "INSTALL JAVA $javaToInstall") }
         runtimeMessage?.let { Text(it, color = Muted, fontSize = 9.sp) }
         Text("MEMORY ALLOCATION", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
         Text("Minimum: ${minimumMemoryMb.toInt()} MB", color = White, fontSize = 10.sp)
