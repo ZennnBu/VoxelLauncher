@@ -36,7 +36,8 @@ fun planAndroidNativeDependencies(
         dependency.dependsOn.filterNot { it in byId }.forEach {
             missing += "${dependency.componentId} requires missing component $it"
         }
-        if (apiLevel < dependency.minimumApi || deviceAbi !in dependency.supportedAbis) {
+        if (apiLevel < dependency.minimumApi ||
+            normalizeAndroidAbi(deviceAbi) !in dependency.supportedAbis.map(::normalizeAndroidAbi)) {
             unsupported += "${dependency.componentId} is not supported on ABI $deviceAbi / API $apiLevel"
         }
     }
