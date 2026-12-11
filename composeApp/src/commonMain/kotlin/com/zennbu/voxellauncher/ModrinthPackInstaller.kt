@@ -50,7 +50,7 @@ suspend fun importModrinthModpack(
             val url = obj["downloads"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.contentOrNull ?: error("No download URL for $path")
             require(url.startsWith("https://", ignoreCase = true)) { "Refusing non-HTTPS modpack download URL for $path." }
             val size = obj["fileSize"]?.jsonPrimitive?.longOrNull ?: error("File size is missing for $path.")
-            onProgress("Downloading \${index + 1}/\${files.size}: $path")
+            onProgress("Downloading ${index + 1}/${files.size}: $path")
             val destination = "$stagedProfile/$path"
             platformDownloadFile(url, destination, null, size) { }
             if (!sha512.isNullOrBlank()) check(platformVerifyFileHash(destination, "SHA-512", sha512)) { "SHA-512 verification failed for $path" }
@@ -63,6 +63,15 @@ suspend fun importModrinthModpack(
         val clientOverrides = safePackRelativePath(manifest["clientOverrides"]?.jsonPrimitive?.contentOrNull ?: "client-overrides")
         onProgress("Applying client overrides…")
         platformCopyDirectory("$extractedRoot/$clientOverrides", stagedProfile)
+        val profileMetadata = buildJsonObject {
+            put("profileId", JsonPrimitive(profileId))
+            put("name", JsonPrimitive(name))
+            put("gameVersion", JsonPrimitive(gameVersion))
+            put("loaders", JsonArray(loaders.map { JsonPrimitive(it) }))
+            put("installedFiles", JsonPrimitive(installed))
+            put("format", JsonPrimitive("modrinth"))
+        }
+        platformWriteTextFile("$stagedProfile/.voxel-profile.json", profileMetadata.toString())
         check(!platformDirectoryExists(profile)) { "Profile destination appeared during import." }
         platformRenameDirectory(stagedProfile, profile)
         platformDeleteDirectory(workRoot)
