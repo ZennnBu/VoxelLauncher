@@ -41,6 +41,7 @@ fun App() {
     var accountSession by remember { mutableStateOf<MinecraftAccountSession?>(null) }
     var accountStatus by remember { mutableStateOf("Not signed in") }
     var requiredJavaMajor by remember { mutableStateOf<Int?>(null) }
+    var runtimeRevision by remember { mutableStateOf(0) }
     var preferencesLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         runCatching { platformReadLauncherPreferences() }.getOrNull()?.let { saved ->
@@ -88,12 +89,14 @@ fun App() {
                         "Settings" -> SettingsPanel(
                             Modifier.weight(1f).fillMaxWidth(),
                             minimumMemoryMb, maximumMemoryMb,
-                            { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it }, requiredJavaMajor
+                            { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it }, requiredJavaMajor,
+                            { runtimeRevision++ }
                         )
                         else -> Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt(), accountSession) { requiredJavaMajor = it }
+                            GamePanel(Modifier.weight(1f).fillMaxHeight(), minimumMemoryMb.toInt(), maximumMemoryMb.toInt(), accountSession, runtimeRevision) { requiredJavaMajor = it }
                             SettingsPanel(Modifier.width(270.dp).fillMaxHeight(), minimumMemoryMb, maximumMemoryMb,
-                                { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it }, requiredJavaMajor)
+                                { minimumMemoryMb = it }, { maximumMemoryMb = it }, selectedRenderer, { selectedRenderer = it }, requiredJavaMajor,
+                                { runtimeRevision++ })
                         }
                     }
                     Footer()
@@ -216,7 +219,7 @@ private fun Header() {
 }
 
 @Composable
-private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maximumMemoryMb: Int, accountSession: MinecraftAccountSession?, onRequiredJavaMajorChange: (Int?) -> Unit) {
+private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maximumMemoryMb: Int, accountSession: MinecraftAccountSession?, runtimeRevision: Int, onRequiredJavaMajorChange: (Int?) -> Unit) {
     var versions by remember { mutableStateOf<List<MinecraftVersion>>(emptyList()) }
     var selectedVersion by remember { mutableStateOf<MinecraftVersion?>(null) }
     var expanded by remember { mutableStateOf(false) }
@@ -241,7 +244,7 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
     var launchError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val launcherPlatform = remember { detectLauncherPlatform() }
-    val javaRuntime = remember { detectJavaRuntime() }
+    val javaRuntime = remember(runtimeRevision) { detectJavaRuntime() }
 
     fun refreshVersions() {
         scope.launch {
@@ -523,7 +526,8 @@ private fun SettingsPanel(
     onMaximumMemoryChange: (Float) -> Unit,
     selectedRenderer: String,
     onRendererChange: (String) -> Unit,
-    requiredJavaMajor: Int?
+    requiredJavaMajor: Int?,
+    onRuntimeInstalled: () -> Unit
 ) {
     Column(modifier.background(Panel, RoundedCornerShape(18.dp))
         .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(15.dp),
@@ -543,6 +547,7 @@ private fun SettingsPanel(
                 try {
                     val installed = installManagedJavaRuntime(javaToInstall)
                     runtimeMessage = "Installed ${installed.version} • ${installed.executable}"
+                    onRuntimeInstalled()
                 } catch (e: Exception) {
                     runtimeMessage = e.message ?: "Java runtime installation failed."
                 } finally { runtimeInstalling = false }
