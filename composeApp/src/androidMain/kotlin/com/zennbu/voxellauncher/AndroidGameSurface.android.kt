@@ -8,10 +8,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import git.artdeell.dnbootstrap.glfw.GLFW
+import git.artdeell.dnbootstrap.glfw.GLFWClipboard
+import git.artdeell.dnbootstrap.glfw.GLFWCursor
+import git.artdeell.dnbootstrap.glfw.KeyCodes
 
 /**
- * Android Surface host with native window retention and a bounded native input queue.
- * A GLFW-specific consumer still has to drain this queue and create its platform window.
+ * Hosts the pinned Android GLFW surface and forwards Android input into
+ * GLFW's native input queue instead of the launcher's former test queue.
  */
 @Composable
 fun AndroidGameSurface(
@@ -37,47 +41,68 @@ fun AndroidGameSurface(
                 isFocusable = true
                 isFocusableInTouchMode = true
                 var surfaceSize = AndroidGameSurfaceSize(0, 0)
+
+                // Set non-null callbacks before GLFW's native init callback can fire.
+                GLFW.setInitCallback { }
+                GLFW.setGrabListener { }
+                GLFW.setPositionCallback { _, _ -> }
+                GLFW.setCursorCallback { _: GLFWCursor? -> }
+                GLFW.setClipboardImpl(object : GLFWClipboard {
+                    override fun getClipboardString(): String = ""
+                    override fun setClipboardString(str: String) = Unit
+                })
+                GLFW.setGamepadEnableHandler { }
+
                 holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(holder: SurfaceHolder) {
-                        AndroidGameNativeBridge.attach(holder.surface)
+                        GLFW.nativeSurfaceCreated(holder.surface)
                         currentCreated.value(holder)
                     }
+
                     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
                         surfaceSize = AndroidGameSurfaceSize(width, height)
+                        GLFW.nativeSurfaceUpdated()
                         currentChanged.value(holder, width, height)
                     }
+
                     override fun surfaceDestroyed(holder: SurfaceHolder) {
                         surfaceSize = AndroidGameSurfaceSize(0, 0)
-                        AndroidGameNativeBridge.detach()
+                        GLFW.nativeSurfaceDestroyed()
                         currentDestroyed.value(holder)
                     }
                 })
+
                 setOnTouchListener { _, event ->
                     currentTouch.value(event.actionMasked, event.x, event.y, event.getPointerId(event.actionIndex))
                     AndroidGameInputMapper.pointer(event, surfaceSize)?.let { input ->
                         currentGameInput.value(input)
-                        AndroidGameNativeBridge.pointer(
-                            input.action.ordinal, input.x, input.y, input.pointerId, input.button
-                        )
+                        GLFW.sendMousePosition0(input.x.toDouble(), input.y.toDouble())
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+                                GLFW.sendMouseEvent(0, KeyCodes.GLFW_PRESS, 0)
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL ->
+                                GLFW.sendMouseEvent(0, KeyCodes.GLFW_RELEASE, 0)
+                        }
                     }
                     true
                 }
+
                 setOnGenericMotionListener { _, event ->
                     val scroll = AndroidGameInputMapper.scroll(event)
                     if (scroll != null) {
                         currentGameInput.value(scroll)
-                        AndroidGameNativeBridge.scroll(scroll.horizontal, scroll.vertical)
+                        GLFW.sendScrollEvent(scroll.horizontal.toDouble(), scroll.vertical.toDouble())
                         true
                     } else false
                 }
+
                 setOnKeyListener { _, keyCode, event ->
                     currentKey.value(keyCode, event.action, event.unicodeChar)
-                    AndroidGameInputMapper.key(keyCode, event)?.let { input ->
-                        currentGameInput.value(input)
-                        AndroidGameNativeBridge.key(input.glfwKey, event.action, input.unicodeCodePoint)
-                    }
+                    val state = if (event.action == KeyEvent.ACTION_UP) KeyCodes.GLFW_RELEASE else KeyCodes.GLFW_PRESS
+                    GLFW.sendRawKeyEvent(keyCode, state, event.metaState, event.unicodeChar.toChar())
                     true
                 }
+
                 setOnFocusChangeListener { _, hasFocus ->
                     if (hasFocus) requestFocus()
                 }
