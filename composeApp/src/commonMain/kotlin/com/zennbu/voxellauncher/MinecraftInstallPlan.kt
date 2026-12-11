@@ -2,6 +2,7 @@ package com.zennbu.voxellauncher
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.*
@@ -97,11 +98,24 @@ suspend fun createMinecraftInstallPlan(
     featureFlags: Map<String, Boolean> = emptyMap(),
     includeNativeLibraries: Boolean = true
 ): MinecraftInstallPlan {
-    val http = HttpClient(CIO)
+    require(version.id.matches(Regex("^[A-Za-z0-9._-]{1,128}$"))) { "Minecraft version ID is invalid." }
+    require(version.metadataUrl.startsWith("https://", ignoreCase = true)) { "Version metadata must use HTTPS." }
+    val http = HttpClient(CIO) {
+        expectSuccess = true
+        install(HttpTimeout) {
+            connectTimeoutMillis = 15_000
+            requestTimeoutMillis = 60_000
+            socketTimeoutMillis = 30_000
+        }
+    }
     return try {
-        val root = installPlanJson.parseToJsonElement(
-            http.get(version.metadataUrl).bodyAsText()
-        ).jsonObject
+        val metadataBody = http.get(version.metadataUrl).bodyAsText()
+        require(metadataBody.isNotBlank() && metadataBody.toByteArray(Charsets.UTF_8).size <= 32 * 1024 * 1024) {
+            "Minecraft version metadata was empty or exceeded the 32 MB safety limit."
+        }
+        val root = installPlanJson.parseToJsonElement(metadataBody).jsonObject
+        val metadataId = metadataId
+        require(metadataId == version.id) { "Mojang metadata did not match the selected Minecraft version." }
 
         fun artifact(name: String, json: JsonObject?, path: String? = null, native: Boolean = false): DownloadArtifact? {
             if (json == null) return null
@@ -164,9 +178,12 @@ suspend fun createMinecraftInstallPlan(
         )
 
         val assetObjects = if (assetIndexArtifact != null) {
-            val indexRoot = installPlanJson.parseToJsonElement(
-                http.get(assetIndexArtifact.url).bodyAsText()
-            ).jsonObject
+            require(assetIndexArtifact.url.startsWith("https://", ignoreCase = true)) { "Asset index must use HTTPS." }
+            val indexBody = http.get(assetIndexArtifact.url).bodyAsText()
+            require(indexBody.isNotBlank() && indexBody.toByteArray(Charsets.UTF_8).size <= 128 * 1024 * 1024) {
+                "Minecraft asset index was empty or exceeded the 128 MB safety limit."
+            }
+            val indexRoot = installPlanJson.parseToJsonElement(indexBody).jsonObject
             indexRoot["objects"]?.jsonObject?.mapNotNull { (assetName, value) ->
                 val objectData = value.jsonObject
                 val hash = objectData["hash"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
