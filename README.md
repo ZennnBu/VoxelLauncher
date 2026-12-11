@@ -124,3 +124,12 @@ Profile selection is still local management state; it does not yet switch the Mi
 - Renderer choices remain preferences only. GL4ES/LTW/Zink/Turnip/Freedreno require platform-specific native binaries, GPU/driver checks and runtime integration.
 - Imported Modrinth profiles still require a base Minecraft version installation in the shared game directory before they can launch.
 - No build, compilation, emulator test or desktop runtime test has been run for these recent changes.
+
+### Microsoft account UI and desktop launch wiring
+- The Account page accepts the developer's Microsoft OAuth public Client ID and persists it with ordinary launcher preferences; OAuth refresh tokens remain in platform credential storage only.
+- Sign-in uses Microsoft's official device-code flow, displays the one-time verification code, polls for approval, exchanges the token through Xbox Live/XSTS/Minecraft Services, and checks Minecraft Java ownership/profile before enabling the account.
+- The account page can restore a saved session by rotating the Microsoft refresh token, and sign out removes the stored credential.
+- The dashboard PLAY control now calls the desktop process-launch pipeline only when the user has a verified account, a compatible Java runtime, current install metadata and a completed installation. It re-verifies required game files immediately before launch and reports launch errors.
+- A modpack declaring Fabric or Forge cannot silently launch as Vanilla while its loader installation is still pending.
+- Android Java game launching remains unavailable. The Microsoft OAuth Client ID must be supplied by the launcher developer; no client secret is embedded.
+- The PLAY/authentication integration has not been compiled or runtime-tested in this repository yet.
