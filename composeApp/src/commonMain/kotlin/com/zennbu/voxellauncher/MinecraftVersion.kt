@@ -67,7 +67,7 @@ suspend fun fetchMinecraftVersions(): List<MinecraftVersion> {
 }
 
 suspend fun fetchMinecraftVersionDetails(version: MinecraftVersion): MinecraftVersionDetails {
-    val client = HttpClient(CIO)
+    val client = versionMetadataClient()
     return try {
         val body = readBoundedMetadata(client, version.metadataUrl, "Minecraft version metadata")
         val root = minecraftJson.parseToJsonElement(body).jsonObject
