@@ -57,7 +57,7 @@ fun InstalledContentScreen() {
             } finally { loading = false }
         }
     }
-    LaunchedEffect(category) { refresh() }
+    LaunchedEffect(category, activeProfileId) { refresh() }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF141414), RoundedCornerShape(18.dp)).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
