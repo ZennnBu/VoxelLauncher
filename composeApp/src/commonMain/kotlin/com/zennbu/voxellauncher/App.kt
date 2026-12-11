@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
@@ -235,7 +236,7 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
     var detailsError by remember { mutableStateOf(false) }
     var installPlan by remember { mutableStateOf<MinecraftInstallPlan?>(null) }
     var planLoading by remember { mutableStateOf(false) }
-    var planError by remember { mutableStateOf(false) }
+    var planError by remember { mutableStateOf<String?>(null) }
     var launchArguments by remember { mutableStateOf<MinecraftLaunchArguments?>(null) }
     var installing by remember { mutableStateOf(false) }
     var installProgress by remember { mutableStateOf<DownloadProgress?>(null) }
@@ -298,14 +299,16 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
         installMessage = null
         installError = null
         verificationMessage = null
-        planError = false
+        planError = null
         if (current != null) {
             planLoading = true
             try {
                 installPlan = createMinecraftInstallPlan(current, launcherPlatform.targetOs, launcherPlatform.architecture, includeNativeLibraries = !launcherPlatform.isAndroid)
                 launchArguments = fetchMinecraftLaunchArguments(current, launcherPlatform)
-            } catch (_: Exception) {
-                planError = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                planError = error.message?.take(180) ?: "Unknown metadata error."
             } finally {
                 planLoading = false
             }
@@ -380,8 +383,8 @@ private fun GamePanel(modifier: Modifier = Modifier, minimumMemoryMb: Int, maxim
             }
             if (planLoading) {
                 Text("Preparing download manifest...", color = Muted, fontSize = 10.sp)
-            } else if (planError) {
-                Text("Could not prepare the download manifest.", color = Color(0xFFE09A83), fontSize = 10.sp)
+            } else if (planError != null) {
+                Text("Manifest error: ${planError}", color = Color(0xFFE09A83), fontSize = 10.sp)
             } else {
                 installPlan?.let { plan ->
                     Text(
