@@ -61,3 +61,18 @@ Mojang manifest/metadata retrieval, a platform-aware install-plan model, launch-
 - Profiles can be renamed (including updating the active-profile pointer) or deleted; deleting the active profile clears the pointer.
 - Android and desktop platform file APIs provide directory listing and safe text metadata writes.
 - Profile selection is currently management-only; it is not yet used by the Minecraft launch pipeline.
+
+
+### Profile manager reliability
+
+The imported Modrinth profile manager now:
+- Sorts profiles alphabetically by display name.
+- Validates profile IDs and metadata before showing a profile.
+- Ignores incomplete/staging folders rather than treating them as usable profiles.
+- Checks the saved active-profile pointer and clears stale selections.
+- Restricts renamed profile IDs to 1–64 safe characters.
+- Prevents rename collisions and updates profile metadata after a rename.
+- Keeps the active-profile pointer synchronized when the active profile is renamed or deleted.
+- Requires an explicit confirmation step before deleting a profile and its contents.
+
+Profile selection is still local management state; it does not yet switch the Minecraft launch directory or install the pack's Fabric/Forge loader.
