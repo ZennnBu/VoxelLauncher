@@ -42,7 +42,9 @@ private val installPlanJson = Json { ignoreUnknownKeys = true }
 private fun ruleAllowsLibrary(
     rules: JsonArray?,
     targetOs: MinecraftTargetOs,
-    architecture: String
+    architecture: String,
+    osVersion: String?,
+    features: Map<String, Boolean>
 ): Boolean {
     if (rules == null) return true
     var allowed = false
@@ -51,16 +53,15 @@ private fun ruleAllowsLibrary(
         val os = rule["os"]?.jsonObject
         val osName = os?.get("name")?.jsonPrimitive?.contentOrNull
         val osArch = os?.get("arch")?.jsonPrimitive?.contentOrNull
-        val osVersion = os?.get("version")?.jsonPrimitive?.contentOrNull
-
+        val osVersionPattern = os?.get("version")?.jsonPrimitive?.contentOrNull
         val osMatches = (osName == null || osName == targetOs.ruleName) &&
             (osArch == null || runCatching { Regex(osArch).containsMatchIn(architecture) }.getOrDefault(false)) &&
-            (osVersion == null)
-        val features = rule["features"]?.jsonObject
-        val featuresMatch = features == null || features.all { (_, value) ->
-            value.jsonPrimitive.booleanOrNull == false
+            (osVersionPattern == null || (osVersion != null &&
+                runCatching { Regex(osVersionPattern).containsMatchIn(osVersion) }.getOrDefault(false)))
+        val requiredFeatures = rule["features"]?.jsonObject
+        val featuresMatch = requiredFeatures == null || requiredFeatures.all { (key, value) ->
+            features[key] == value.jsonPrimitive.booleanOrNull
         }
-
         if (osMatches && featuresMatch) {
             allowed = rule["action"]?.jsonPrimitive?.contentOrNull == "allow"
         }
@@ -68,10 +69,32 @@ private fun ruleAllowsLibrary(
     return allowed
 }
 
+private fun mavenArtifact(libraryName: String, baseUrl: String): DownloadArtifact? {
+    val coordinate = libraryName.substringBefore('@')
+    val extension = libraryName.substringAfter('@', "jar")
+    val parts = coordinate.split(':')
+    if (parts.size !in 3..4 || parts.any { it.isBlank() }) return null
+    val groupPath = parts[0].replace('.', '/')
+    val artifact = parts[1]
+    val version = parts[2]
+    val classifier = parts.getOrNull(3)?.let { "-$it" }.orEmpty()
+    val fileName = "$artifact-$version$classifier.$extension"
+    val path = "$groupPath/$artifact/$version/$fileName"
+    return DownloadArtifact(
+        name = libraryName,
+        url = baseUrl.trimEnd('/') + "/" + path,
+        sha1 = null,
+        size = null,
+        relativePath = path
+    )
+}
+
 suspend fun createMinecraftInstallPlan(
     version: MinecraftVersion,
     targetOs: MinecraftTargetOs = MinecraftTargetOs.LINUX,
-    architecture: String = "x86_64"
+    architecture: String = "x86_64",
+    osVersion: String? = null,
+    featureFlags: Map<String, Boolean> = emptyMap()
 ): MinecraftInstallPlan {
     val http = HttpClient(CIO)
     return try {
@@ -92,20 +115,27 @@ suspend fun createMinecraftInstallPlan(
             )
         }
 
-        val clientArtifact = artifact("Minecraft client", root["downloads"]?.jsonObject
-            ?.get("client")?.jsonObject)
+        val clientArtifact = artifact(
+            "Minecraft client",
+            root["downloads"]?.jsonObject?.get("client")?.jsonObject,
+            "versions/${root["id"]?.jsonPrimitive?.contentOrNull ?: version.id}/${root["id"]?.jsonPrimitive?.contentOrNull ?: version.id}.jar"
+        )
 
         val libraries = mutableListOf<DownloadArtifact>()
         val natives = mutableListOf<DownloadArtifact>()
         root["libraries"]?.jsonArray.orEmpty().forEach { item ->
             val library = item.jsonObject
-            if (!ruleAllowsLibrary(library["rules"]?.jsonArray, targetOs, architecture)) {
+            if (!ruleAllowsLibrary(library["rules"]?.jsonArray, targetOs, architecture, osVersion, featureFlags)) {
                 return@forEach
             }
 
             val libraryName = library["name"]?.jsonPrimitive?.contentOrNull ?: "Library"
             val downloads = library["downloads"]?.jsonObject
-            artifact(libraryName, downloads?.get("artifact")?.jsonObject)?.let(libraries::add)
+            val explicitArtifact = artifact(libraryName, downloads?.get("artifact")?.jsonObject)
+            (explicitArtifact ?: mavenArtifact(
+                libraryName,
+                library["url"]?.jsonPrimitive?.contentOrNull ?: "https://libraries.minecraft.net/"
+            ))?.let(libraries::add)
 
             val nativeKey = when (targetOs) {
                 MinecraftTargetOs.WINDOWS -> "natives-windows"
