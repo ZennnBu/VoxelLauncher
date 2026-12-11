@@ -25,7 +25,7 @@ actual suspend fun platformStoreAccountSecret(accountKey: String, secret: String
             val script = "$" + "s=[Console]::In.ReadToEnd(); $" + "b=[Convert]::FromBase64String($" + "s); $" +
                 "e=[Security.Cryptography.ProtectedData]::Protect($" + "b,$" + "null,[Security.Cryptography.DataProtectionScope]::CurrentUser); " +
                 "[IO.Directory]::CreateDirectory((Join-Path $" + "env:USERPROFILE '.voxel-launcher')) | Out-Null; " +
-                "[IO.File]::WriteAllBytes((Join-Path $" + "env:USERPROFILE '.voxel-launcher\\account-$accountKey.dat'),$" + "e)"
+                "[IO.File]::WriteAllBytes((Join-Path $" + "env:USERPROFILE '.voxel-launcher\\account-${accountKey}.dat'),$" + "e)"
             runCredentialCommand(listOf("powershell", "-NoProfile", "-NonInteractive", "-Command", script),
                 Base64.getEncoder().encodeToString(secret.toByteArray()))
         }
@@ -43,7 +43,7 @@ actual suspend fun platformReadAccountSecret(accountKey: String): String? = with
             listOf("security", "find-generic-password", "-a", accountKey, "-s", VAULT_SERVICE, "-w")
         )
         System.getProperty("os.name", "").contains("win", true) -> {
-            val script = "$" + "p=Join-Path $" + "env:USERPROFILE '.voxel-launcher\\account-$accountKey.dat'; " +
+            val script = "$" + "p=Join-Path $" + "env:USERPROFILE '.voxel-launcher\\account-${accountKey}.dat'; " +
                 "if (!(Test-Path $" + "p)) { exit 3 }; $" +
                 "e=[IO.File]::ReadAllBytes($" + "p); $" +
                 "b=[Security.Cryptography.ProtectedData]::Unprotect($" + "e,$" +
@@ -65,7 +65,7 @@ actual suspend fun platformDeleteAccountSecret(accountKey: String) = withContext
             listOf("security", "delete-generic-password", "-a", accountKey, "-s", VAULT_SERVICE)
         )
         System.getProperty("os.name", "").contains("win", true) -> {
-            val script = "$" + "p=Join-Path $" + "env:USERPROFILE '.voxel-launcher\\account-$accountKey.dat'; " +
+            val script = "$" + "p=Join-Path $" + "env:USERPROFILE '.voxel-launcher\\account-${accountKey}.dat'; " +
                 "if (Test-Path $" + "p) { Remove-Item -Force $" + "p }"
             runCredentialCommand(listOf("powershell", "-NoProfile", "-NonInteractive", "-Command", script))
         }
