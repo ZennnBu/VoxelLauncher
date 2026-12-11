@@ -45,7 +45,7 @@ fun App() {
                         "Mods" -> ModrinthLibraryScreen(ModrinthContentType.MOD)
                         "Modpacks" -> ModrinthLibraryScreen(ModrinthContentType.MODPACK)
                         "Resource Packs" -> ModrinthLibraryScreen(ModrinthContentType.RESOURCE_PACK)
-                        "Versions" -> VersionBrowserScreen()
+                        "Versions" -> VersionBrowserScreen(Modifier.weight(1f).fillMaxWidth())
                         "Settings" -> SettingsPanel(
                             Modifier.weight(1f).fillMaxWidth(),
                             minimumMemoryMb, maximumMemoryMb,
