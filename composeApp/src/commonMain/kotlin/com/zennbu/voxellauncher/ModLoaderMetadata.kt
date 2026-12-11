@@ -6,20 +6,15 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.*
 
-data class FabricLoaderRelease(
-    val version: String,
-    val stable: Boolean
-)
-
-data class ForgePromotion(
-    val minecraftVersion: String,
-    val recommended: String?,
-    val latest: String?
+data class FabricLoaderRelease(val version: String, val stable: Boolean)
+data class ForgePromotion(val minecraftVersion: String, val recommended: String?, val latest: String?)
+data class ProfileLoaderCheck(
+    val loaderId: String, val requestedVersion: String, val resolvedVersion: String?,
+    val compatible: Boolean, val detail: String
 )
 
 private val loaderJson = Json { ignoreUnknownKeys = true }
 
-/** Reads loader releases from Fabric's official metadata service. */
 suspend fun fetchFabricLoaderReleases(minecraftVersion: String): List<FabricLoaderRelease> {
     require(minecraftVersion.isNotBlank())
     val http = HttpClient(CIO)
@@ -31,24 +26,18 @@ suspend fun fetchFabricLoaderReleases(minecraftVersion: String): List<FabricLoad
             val version = loader["version"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
             FabricLoaderRelease(version, loader["stable"]?.jsonPrimitive?.booleanOrNull ?: false)
         }
-    } finally {
-        http.close()
-    }
+    } finally { http.close() }
 }
 
-/** Resolves the Fabric profile metadata; installation still needs profile/library integration. */
 suspend fun fetchFabricProfile(minecraftVersion: String, loaderVersion: String): JsonObject {
     require(minecraftVersion.isNotBlank() && loaderVersion.isNotBlank())
     val http = HttpClient(CIO)
     return try {
         val url = "https://meta.fabricmc.net/v2/versions/loader/$minecraftVersion/$loaderVersion/profile/json"
         loaderJson.parseToJsonElement(http.get(url).bodyAsText()).jsonObject
-    } finally {
-        http.close()
-    }
+    } finally { http.close() }
 }
 
-/** Reads official Forge recommended/latest promotions for a Minecraft version. */
 suspend fun fetchForgePromotion(minecraftVersion: String): ForgePromotion {
     require(minecraftVersion.isNotBlank())
     val http = HttpClient(CIO)
@@ -58,11 +47,59 @@ suspend fun fetchForgePromotion(minecraftVersion: String): ForgePromotion {
         ).jsonObject
         val promos = root["promos"]?.jsonObject ?: error("Forge promotions response is missing.")
         ForgePromotion(
-            minecraftVersion = minecraftVersion,
-            recommended = promos["$minecraftVersion-recommended"]?.jsonPrimitive?.contentOrNull,
-            latest = promos["$minecraftVersion-latest"]?.jsonPrimitive?.contentOrNull
+            minecraftVersion,
+            promos["$minecraftVersion-recommended"]?.jsonPrimitive?.contentOrNull,
+            promos["$minecraftVersion-latest"]?.jsonPrimitive?.contentOrNull
         )
-    } finally {
-        http.close()
+    } finally { http.close() }
+}
+
+/** Resolve declared Modrinth loader dependencies against official metadata; this does not install a loader. */
+suspend fun checkProfileLoaderCompatibility(
+    minecraftVersion: String,
+    declaredLoaders: List<String>
+): List<ProfileLoaderCheck> {
+    require(minecraftVersion.isNotBlank()) { "Minecraft version is missing." }
+    if (declaredLoaders.isEmpty()) {
+        return listOf(ProfileLoaderCheck("vanilla", "none", "none", true, "No mod loader declared; profile is Vanilla."))
     }
+    return declaredLoaders.map { declaration ->
+        val split = declaration.split(":", limit = 2)
+        require(split.size == 2 && split[1].isNotBlank()) { "Invalid loader dependency: $declaration" }
+        val loaderId = split[0].lowercase()
+        val requested = split[1]
+        when (loaderId) {
+            "fabric" -> {
+                val releases = fetchFabricLoaderReleases(minecraftVersion)
+                val match = releases.firstOrNull { it.version == requested }
+                val stableLatest = releases.firstOrNull { it.stable }
+                val detail = when {
+                    match != null -> "Requested Fabric $requested is published for Minecraft $minecraftVersion."
+                    stableLatest != null -> "Requested Fabric $requested was not found; newest stable listed is ${stableLatest.version}."
+                    else -> "No Fabric loader release is listed for Minecraft $minecraftVersion."
+                }
+                ProfileLoaderCheck(loaderId, requested, match?.version, match != null, detail)
+            }
+            "forge" -> {
+                val promotions = fetchForgePromotion(minecraftVersion)
+                val available = listOfNotNull(promotions.recommended, promotions.latest)
+                val match = available.firstOrNull { it == requested }
+                val detail = if (match != null) {
+                    "Requested Forge $requested matches an official recommended/latest promotion."
+                } else {
+                    "Forge $requested is not a recommended/latest promotion for Minecraft $minecraftVersion. Available: ${available.distinct().joinToString().ifBlank { "none" }}."
+                }
+                ProfileLoaderCheck(loaderId, requested, match, match != null, detail)
+            }
+            else -> ProfileLoaderCheck(loaderId, requested, null, false, "Unsupported loader dependency '$loaderId'; only Fabric and Forge checks are available.")
+        }
+    }
+}
+
+suspend fun resolveFabricProfileForMinecraft(minecraftVersion: String, loaderVersion: String): JsonObject {
+    val releases = fetchFabricLoaderReleases(minecraftVersion)
+    require(releases.any { it.version == loaderVersion }) {
+        "Fabric $loaderVersion is not listed for Minecraft $minecraftVersion."
+    }
+    return fetchFabricProfile(minecraftVersion, loaderVersion)
 }
