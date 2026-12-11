@@ -1,5 +1,7 @@
 package com.zennbu.voxellauncher
 
+import kotlinx.serialization.json.*
+
 data class MinecraftLaunchOptions(
     val minimumMemoryMb: Int = 512,
     val maximumMemoryMb: Int = 4096,
