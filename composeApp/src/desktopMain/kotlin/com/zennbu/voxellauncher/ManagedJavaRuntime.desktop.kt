@@ -25,6 +25,11 @@ actual suspend fun installManagedJavaRuntime(javaMajorVersion: Int): JavaRuntime
     val archive = File(root, "temurin-$javaMajorVersion.download")
     try {
         platformDownloadFile(release.downloadUrl, archive.absolutePath, null, null) { }
+        release.sha256?.let { checksum ->
+            check(platformVerifyFileHash(archive.absolutePath, "SHA-256", checksum)) {
+                "Temurin archive SHA-256 verification failed."
+            }
+        } ?: error("Temurin API did not provide an archive checksum.")
         check(destination.mkdirs()) { "Could not create runtime destination." }
         when {
             release.archiveType.equals("zip", true) -> platformExtractZip(archive.absolutePath, destination.absolutePath)
