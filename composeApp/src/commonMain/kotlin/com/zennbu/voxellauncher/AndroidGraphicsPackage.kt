@@ -13,7 +13,8 @@ data class AndroidGraphicsLibrary(
     val abi: String,
     val sha256: String,
     val licenseId: String,
-    val sourceUrl: String
+    val sourceUrl: String,
+    val sizeBytes: Long = 0L
 )
 
 data class AndroidGraphicsPackageManifest(
@@ -47,6 +48,7 @@ fun validateGraphicsPackageManifest(
         if (!library.sha256.matches(Regex("^[a-fA-F0-9]{64}$"))) reasons += "${library.fileName}: invalid SHA-256."
         if (!library.sourceUrl.startsWith("https://")) reasons += "${library.fileName}: HTTPS source required."
         if (library.licenseId.isBlank()) reasons += "${library.fileName}: license metadata missing."
+        if (library.sizeBytes <= 0L) reasons += "${library.fileName}: exact package size is required."
     }
     return GraphicsPackageCheck(reasons.isEmpty(), reasons)
 }
