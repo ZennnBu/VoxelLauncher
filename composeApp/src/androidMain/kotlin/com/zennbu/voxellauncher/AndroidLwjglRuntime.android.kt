@@ -149,7 +149,8 @@ suspend fun installAndroidLwjglRuntime(
                 count++
                 check(count <= 20_000) { "LWJGL archive contains too many entries." }
                 check(!entry.isUnixSymlink) { "LWJGL archive contains a symbolic link." }
-                val name = entry.name.replace('\\', '/').removePrefix("./")
+                val rawName = entry.name.replace('\\', '/').removePrefix("./")
+                val name = if (entry.isDirectory) rawName.trimEnd('/') else rawName
                 require(name.isNotBlank() && !name.startsWith("/") &&
                     name.split('/').none { it == ".." || it.isBlank() }) {
                     "Unsafe LWJGL archive entry."
