@@ -19,6 +19,7 @@ import java.io.File
 @Composable
 actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
     val catalog = remember { verifiedAndroidArm64RuntimeCatalog() }
+    val lwjglPackage = remember { verifiedAndroidLwjglRuntimePackage() }
     val device = remember { readLauncherDeviceDiagnostics() }
     val scope = rememberCoroutineScope()
     var selectedMajor by remember { mutableStateOf(21) }
@@ -30,9 +31,21 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
     var smokePassed by remember { mutableStateOf(false) }
     var installedPath by remember { mutableStateOf<String?>(null) }
 
+    var lwjglJob by remember { mutableStateOf<Job?>(null) }
+    var lwjglDownloaded by remember { mutableStateOf(0L) }
+    var lwjglTotal by remember { mutableStateOf(0L) }
+    var lwjglStatus by remember { mutableStateOf("Android game engine runtime is not installed.") }
+    var lwjglError by remember { mutableStateOf<String?>(null) }
+    var lwjglPath by remember { mutableStateOf<String?>(null) }
+
     val selected = catalog.firstOrNull { it.javaMajor == selectedMajor }
     val progress = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+    val lwjglProgress = if (lwjglTotal > 0L) {
+        (lwjglDownloaded.toFloat() / lwjglTotal.toFloat()).coerceIn(0f, 1f)
+    } else 0f
     val busy = runningJob?.isActive == true
+    val lwjglBusy = lwjglJob?.isActive == true
+    val arm64 = device.primaryArchitecture in setOf("aarch64", "arm64-v8a", "arm64")
 
     LaunchedEffect(Unit) {
         val existing = detectJavaRuntime()
@@ -41,6 +54,14 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
             selectedMajor = existing.majorVersion ?: selectedMajor
             smokePassed = true
             status = existing.detail
+        }
+        val existingLwjgl = File(
+            VoxelLauncherApplication.context.filesDir,
+            "lwjgl-runtime/3.4.3"
+        )
+        if (existingLwjgl.isDirectory) {
+            lwjglPath = existingLwjgl.absolutePath
+            lwjglStatus = "LWJGL 3.4.3 files found. SDL host and native bridge still need integration."
         }
     }
 
@@ -56,7 +77,7 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             catalog.forEach { runtime ->
                 Button(
-                    enabled = !busy && device.primaryArchitecture in setOf("aarch64", "arm64-v8a"),
+                    enabled = !busy && !lwjglBusy && arm64,
                     onClick = { selectedMajor = runtime.javaMajor; error = null; smokePassed = false }
                 ) { Text("Java ${runtime.javaMajor}") }
             }
@@ -68,7 +89,7 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
                 color = Color(0xFF96918A), fontSize = 9.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy && selected != null && device.primaryArchitecture in setOf("aarch64", "arm64-v8a"),
+            Button(enabled = !busy && !lwjglBusy && selected != null && arm64,
                 onClick = {
                     val pkg = selected ?: return@Button
                     error = null
@@ -119,8 +140,65 @@ actual fun AndroidRuntimeManagerPanel(modifier: Modifier) {
         error?.let { Text(it.take(1200), color = Color(0xFFE09A83), fontSize = 9.sp) }
         installedPath?.let { Text("Installed: $it", color = Color(0xFF96918A), fontSize = 8.sp) }
         Text(
-            if (smokePassed) "Java startup probe passed and its result is saved. Minecraft still requires Android LWJGL/GLFW, audio and renderer natives."
+            if (smokePassed) "Java startup probe passed and its result is saved. Minecraft still requires the SDL host, native input bridge and renderer launch integration."
             else "A downloaded runtime is not considered validated until its startup test passes.",
+            color = Color(0xFF96918A), fontSize = 9.sp
+        )
+
+        Spacer(Modifier.height(10.dp))
+        Text("ANDROID GAME ENGINE RUNTIME", color = Color(0xFFD5A84F), fontSize = 15.sp)
+        Text("LWJGL 3.4.3 • SDL3 3.4.16 • OpenAL Soft 1.25.2 • Vulkan support",
+            color = Color(0xFFF4F1EA), fontSize = 10.sp)
+        Text("Upstream: Aotium BuildNatives4Android • GPL-3.0-or-later • ARM64 only",
+            color = Color(0xFF96918A), fontSize = 9.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = !busy && !lwjglBusy && arm64,
+                onClick = {
+                    lwjglError = null
+                    lwjglDownloaded = 0L
+                    lwjglTotal = lwjglPackage.archiveSizeBytes
+                    lwjglStatus = "Downloading verified LWJGL / SDL3 / OpenAL runtime…"
+                    lwjglJob = scope.launch {
+                        try {
+                            val result = installAndroidLwjglRuntime(
+                                runtime = lwjglPackage,
+                                deviceAbi = device.primaryArchitecture
+                            ) { current, maximum ->
+                                lwjglDownloaded = current
+                                lwjglTotal = maximum
+                            }
+                            lwjglPath = result.installedDirectory
+                            lwjglStatus = "Runtime archive verified and installed. Launcher-side SDL host and libtessera_bridge.so are still missing."
+                        } catch (failure: kotlinx.coroutines.CancellationException) {
+                            lwjglStatus = "LWJGL download cancelled. Partial files were discarded."
+                            throw failure
+                        } catch (failure: Exception) {
+                            lwjglError = failure.message ?: "LWJGL runtime installation failed."
+                            lwjglStatus = "LWJGL runtime installation failed. You can retry."
+                        } finally {
+                            lwjglJob = null
+                        }
+                    }
+                }
+            ) { Text(if (lwjglBusy) "INSTALLING…" else "INSTALL LWJGL RUNTIME") }
+            Button(enabled = lwjglBusy, onClick = { lwjglJob?.cancel() }) { Text("CANCEL") }
+        }
+        if (lwjglBusy || lwjglDownloaded > 0L) {
+            LinearProgressIndicator(
+                progress = { lwjglProgress },
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFFD5A84F),
+                trackColor = Color(0xFF302C26)
+            )
+            Text("${lwjglDownloaded / 1_000_000} / ${lwjglTotal / 1_000_000} MB",
+                color = Color(0xFF96918A), fontSize = 9.sp)
+        }
+        Text(lwjglStatus, color = Color(0xFFF4F1EA), fontSize = 10.sp)
+        lwjglError?.let { Text(it.take(1200), color = Color(0xFFE09A83), fontSize = 9.sp) }
+        lwjglPath?.let { Text("Installed: $it", color = Color(0xFF96918A), fontSize = 8.sp) }
+        Text(
+            "This installs verified Java bindings and native libraries only. It does not enable PLAY: the Android SDL Activity host, input JNI bridge, real OpenAL context test and Minecraft Surface/Vulkan lifecycle are still required.",
             color = Color(0xFF96918A), fontSize = 9.sp
         )
     }
