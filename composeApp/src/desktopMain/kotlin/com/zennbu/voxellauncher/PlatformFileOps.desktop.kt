@@ -189,3 +189,20 @@ actual suspend fun platformDeleteDirectory(path: String) = withContext(Dispatche
     val target = File(path).canonicalFile
     if (target.exists()) check(target.deleteRecursively()) { "Could not clean staging directory" }
 }
+
+
+actual suspend fun platformListDirectories(directoryPath: String): List<String> = withContext(Dispatchers.IO) {
+    val directory = File(directoryPath).canonicalFile
+    if (!directory.exists()) return@withContext emptyList()
+    check(directory.isDirectory) { "Profile path is not a directory" }
+    directory.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".staging-") }?.map { it.name }?.sorted() ?: emptyList()
+}
+
+actual suspend fun platformWriteTextFile(path: String, contents: String) = withContext(Dispatchers.IO) {
+    val file = File(path).canonicalFile
+    file.parentFile?.mkdirs()
+    val temporary = File(file.parentFile, file.name + ".tmp")
+    temporary.writeText(contents)
+    check(!file.exists() || file.delete()) { "Could not replace profile metadata" }
+    check(temporary.renameTo(file)) { "Could not save profile metadata" }
+}
