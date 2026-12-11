@@ -7,7 +7,6 @@ plugins {
 
 kotlin {
     androidTarget()
-    jvm("desktop")
 
     sourceSets {
         commonMain.dependencies {
@@ -25,11 +24,6 @@ kotlin {
             implementation("org.apache.commons:commons-compress:1.27.1")
             implementation("org.tukaani:xz:1.10")
         }
-        val desktopMain by getting {
-            dependencies {
-                implementation(compose.desktop.currentOs)
-            }
-        }
     }
 }
 
@@ -42,20 +36,5 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-    }
-}
-
-compose.desktop {
-    application {
-        mainClass = "com.zennbu.voxellauncher.MainKt"
-        nativeDistributions {
-            targetFormats(
-                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi,
-                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb,
-                org.jetbrains.compose.desktop.application.dsl.TargetFormat.Rpm
-            )
-            packageName = "VoxelLauncher"
-            packageVersion = "0.1.0"
-        }
     }
 }
