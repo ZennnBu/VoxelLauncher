@@ -97,7 +97,7 @@ fun ModrinthLibraryScreen(type: ModrinthContentType) {
                                 } catch(e:Exception) { error=e.message ?: "Download/install failed." }
                                 finally { loading=false }
                             }
-                        }) { Text(if(type==ModrinthContentType.MODPACK) "GET .MRPACK" else "INSTALL") }
+                        }) { Text("INSTALL") }
                     }
                 }
             }
