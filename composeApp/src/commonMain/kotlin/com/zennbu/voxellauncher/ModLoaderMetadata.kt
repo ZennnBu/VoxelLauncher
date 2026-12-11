@@ -151,3 +151,42 @@ suspend fun resolveForgeInstallerArtifact(
         coordinate
     )
 }
+
+
+data class ForgeArtifactValidation(
+    val minecraftVersion: String,
+    val forgeVersion: String,
+    val installerUrl: String,
+    val available: Boolean,
+    val detail: String
+)
+
+/**
+ * Validates the actual Maven installer artifact URL instead of assuming that
+ * only the two promotion aliases are installable. This is metadata validation,
+ * not proof that the installer can run on Android.
+ */
+suspend fun validateForgeInstallerArtifact(
+    minecraftVersion: String,
+    forgeVersion: String
+): ForgeArtifactValidation {
+    require(minecraftVersion.isNotBlank() && forgeVersion.isNotBlank())
+    val combined = "$minecraftVersion-$forgeVersion"
+    val fileName = "forge-$combined-installer.jar"
+    val url = "https://maven.minecraftforge.net/net/minecraftforge/forge/$combined/$fileName"
+    val http = HttpClient(CIO)
+    return try {
+        val response = http.get(url)
+        val available = response.status.value in 200..299
+        ForgeArtifactValidation(
+            minecraftVersion, forgeVersion, url, available,
+            if (available) "Forge installer artifact is published. Platform-specific execution still needs validation."
+            else "Forge installer artifact returned HTTP ${response.status.value}."
+        )
+    } catch (error: Throwable) {
+        ForgeArtifactValidation(minecraftVersion, forgeVersion, url, false,
+            "Could not validate Forge installer artifact: ${error.message ?: "network error"}")
+    } finally {
+        http.close()
+    }
+}
