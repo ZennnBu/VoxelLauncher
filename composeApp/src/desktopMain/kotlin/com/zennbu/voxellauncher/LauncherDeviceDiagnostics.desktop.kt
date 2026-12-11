@@ -20,7 +20,10 @@ actual fun readLauncherDeviceDiagnostics(): LauncherDeviceDiagnostics {
         freeStorageMb = root.usableSpace / (1024L * 1024L),
         appDataDirectory = directory.absolutePath,
         javaLaunchSupported = true,
-        graphicsStatus = "Desktop renderer is provided by the installed graphics stack."
+        graphicsStatus = "Desktop renderer is provided by the installed graphics stack.",
+        gpuRenderer = "Use system graphics diagnostics",
+        openGlVersion = "Provided by desktop graphics stack",
+        vulkanAvailable = false
     )
 }
 
