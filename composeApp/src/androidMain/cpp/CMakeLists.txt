@@ -7,6 +7,7 @@ add_library(tessera_bridge SHARED
 
 target_compile_features(tessera_bridge PRIVATE cxx_std_17)
 target_compile_options(tessera_bridge PRIVATE -Wall -Wextra -Werror=return-type)
+target_link_options(tessera_bridge PRIVATE -Wl,-z,max-page-size=16384)
 target_link_libraries(tessera_bridge
     android
     log
@@ -20,6 +21,7 @@ add_library(main SHARED
 
 target_compile_features(main PRIVATE cxx_std_17)
 target_compile_options(main PRIVATE -Wall -Wextra -Werror=return-type)
+target_link_options(main PRIVATE -Wl,-z,max-page-size=16384)
 target_link_libraries(main
     log
     dl
