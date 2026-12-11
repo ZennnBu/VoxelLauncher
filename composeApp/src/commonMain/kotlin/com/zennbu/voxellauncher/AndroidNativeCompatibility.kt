@@ -58,6 +58,12 @@ fun assessAndroidNativeArtifacts(
     if (artifacts.none { it.role == AndroidNativeRole.LWJGL && it.packaged && it.abi == normalizedAbi }) {
         missing += "Android LWJGL bridge"
     }
+    if (artifacts.none { it.role == AndroidNativeRole.GLFW && it.packaged && it.abi == normalizedAbi }) {
+        missing += "Android GLFW window/input bridge"
+    }
+    if (artifacts.none { it.role == AndroidNativeRole.OPENAL && it.packaged && it.abi == normalizedAbi }) {
+        missing += "Android OpenAL audio backend"
+    }
     notes += "Mojang desktop native classifiers are not interchangeable with Android NDK libraries."
     notes += "A packaged library is not considered runtime-compatible until it is loaded and smoke-tested on-device."
     return NativeCompatibilityReport(missing.isEmpty() && rejected.isEmpty(), missing.distinct(), rejected, notes)
