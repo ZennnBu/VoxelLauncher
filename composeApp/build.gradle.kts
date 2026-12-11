@@ -22,6 +22,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            implementation("org.apache.commons:commons-compress:1.27.1")
+            implementation("org.tukaani:xz:1.10")
         }
         val desktopMain by getting {
             dependencies {
