@@ -6,7 +6,8 @@ data class AndroidRuntimePackage(
     val archiveUrl: String,
     val archiveSha256: String,
     val archiveSizeBytes: Long,
-    val archiveRoot: String = ""
+    val archiveRoot: String = "",
+    val archiveFormat: String = "zip"
 )
 
 data class AndroidRuntimePackageCheck(
@@ -34,6 +35,7 @@ fun validateAndroidRuntimePackage(
     if (!runtime.archiveUrl.startsWith("https://")) reasons += "Runtime archive must use HTTPS."
     if (!runtime.archiveSha256.matches(Regex("^[a-fA-F0-9]{64}$"))) reasons += "A valid SHA-256 digest is required."
     if (runtime.archiveSizeBytes <= 0L) reasons += "Archive size must be positive."
+    if (runtime.archiveFormat !in setOf("zip", "tar.xz")) reasons += "Unsupported runtime archive format."
     if (runtime.archiveRoot.startsWith("/") || runtime.archiveRoot.split('/').any { it == ".." }) {
         reasons += "Unsafe archive root."
     }
