@@ -2,12 +2,13 @@ package com.zennbu.voxellauncher
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,7 +33,7 @@ fun App() {
                     Header()
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         GamePanel(Modifier.weight(1f).fillMaxHeight())
-                        SettingsPanel(Modifier.width(230.dp).fillMaxHeight())
+                        SettingsPanel(Modifier.width(270.dp).fillMaxHeight())
                     }
                     Footer()
                 }
@@ -121,24 +122,57 @@ private fun GamePanel(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SettingsPanel(modifier: Modifier = Modifier) {
-    Column(modifier.background(Panel, RoundedCornerShape(18.dp))
-        .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(17.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    var selectedRenderer by remember { mutableStateOf("Auto") }
+
+    Column(
+        modifier.background(Panel, RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0xFF29251E), RoundedCornerShape(18.dp)).padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
         Text("QUICK SETTINGS", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         SettingValue("Loader", "Vanilla")
         SettingValue("Java runtime", "Auto detect")
         SettingValue("Memory", "Auto")
+
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF302C26)))
+        Text("GRAPHICS RENDERER", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+        Text("Choose a rendering backend", color = Muted, fontSize = 9.sp)
+
+        RendererOption("Auto", "Recommended default", selectedRenderer == "Auto") { selectedRenderer = "Auto" }
+        RendererOption("Holy GL4ES", "OpenGL ES translation", selectedRenderer == "Holy GL4ES") { selectedRenderer = "Holy GL4ES" }
+        RendererOption("LTW", "OpenGL translation", selectedRenderer == "LTW") { selectedRenderer = "LTW" }
+        RendererOption("Freedreno", "Mesa desktop OpenGL • Adreno", selectedRenderer == "Freedreno") { selectedRenderer = "Freedreno" }
+        RendererOption("Zink", "OpenGL over Vulkan • compatible GPUs", selectedRenderer == "Zink") { selectedRenderer = "Zink" }
+        RendererOption("Turnip", "Vulkan driver • supported Adreno", selectedRenderer == "Turnip") { selectedRenderer = "Turnip" }
+
         Spacer(Modifier.weight(1f))
-        Text("Only essential launcher settings.", color = Muted, fontSize = 10.sp)
+        Text("Renderer selection is a UI preference only. Native graphics backends are not integrated yet.", color = Muted, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun RendererOption(name: String, detail: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (selected) Color(0xFF282116) else PanelAlt, RoundedCornerShape(8.dp))
+            .border(1.dp, if (selected) Gold else Color(0xFF302C26), RoundedCornerShape(8.dp))
+            .clickable(onClick = onSelect)
+            .padding(horizontal = 9.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, color = if (selected) Gold else White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = Muted, fontSize = 8.sp)
+        }
+        Text(if (selected) "●" else "○", color = if (selected) Gold else Muted, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun SettingValue(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label.uppercase(), color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
-        Text(value, color = White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF302C26)))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label.uppercase(), color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
+        Text(value, color = White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
