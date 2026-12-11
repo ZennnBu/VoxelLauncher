@@ -195,3 +195,11 @@ Desktop also reports its OS, architecture, JVM memory and available filesystem s
 - Renderer options other than Auto are locked until their actual native packages are installed and verified.
 
 **Still blocked / not complete:** the upstream runtime packages are catalogued and installable in source, but the runtime manager has not yet passed CI or a physical-device install test. No compatible LWJGL/GLFW or OpenAL native binaries are packaged, no GLFW surface/input bridge is implemented, no audio playback test has passed, and no third-party graphics backend is integrated. Android Minecraft PLAY remains disabled.
+
+
+## Native window, audio and renderer groundwork
+
+- Added an Android `SurfaceView` host that exposes surface create/change/destroy lifecycle events and forwards touch/key input for a future Android GLFW bridge.
+- Added an OpenAL shared-library loader probe that only loads libraries from launcher-private storage and reports missing/failed libraries.
+- Added a renderer backend registry. A backend is considered selectable only when its manifest exists and every declared native library is loaded with no failures.
+- These are bridge/probe layers only. No Android GLFW JNI implementation, LWJGL Android native build, OpenAL Android binaries, renderer driver binaries, or real game/audio rendering test is bundled yet.
