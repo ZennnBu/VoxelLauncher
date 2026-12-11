@@ -11,7 +11,8 @@ data class JavaRuntimeRelease(
     val downloadUrl: String,
     val archiveType: String,
     val architecture: String,
-    val operatingSystem: String
+    val operatingSystem: String,
+    val sha256: String? = null
 )
 
 private val runtimeCatalogJson = Json { ignoreUnknownKeys = true }
@@ -51,7 +52,8 @@ suspend fun fetchTemurinRuntimeRelease(
                 }
             } ?: "archive",
             architecture = arch,
-            operatingSystem = os
+            operatingSystem = os,
+            sha256 = package["checksum"]?.jsonPrimitive?.contentOrNull
         )
     } finally {
         http.close()
