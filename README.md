@@ -12,6 +12,9 @@ An original, landscape-first launcher for **Minecraft: Java Edition**.
 - Vanilla launch foundation
 - Fabric loader and Forge promotion metadata lookup (installer integration planned)
 - Desktop Java runtime detection plus Adoptium Temurin runtime catalog lookup (download/install integration planned)
+- Separate Mods, Modpacks, and Resource Packs sections powered by Modrinth search/version APIs
+- Modrinth mod and resource-pack file installation into standard game folders
+- Modrinth modpack `.mrpack` bundle download (profile import and dependency installation planned)
 - Configurable minimum and maximum heap memory controls
 - Original matte-black and metallic-gold landscape dashboard
 - Android graphics backend selection design: Auto, Holy GL4ES, LTW, Freedreno, Zink, and Turnip
@@ -36,4 +39,4 @@ VoxelLauncher uses its own layout, branding, icons, and visual assets. It is not
 - `composeApp/src/desktopMain/` — desktop entry point
 
 ## Build status
-Mojang manifest/metadata retrieval, a platform-aware install-plan model, launch-argument parsing, launch-configuration preparation, platform download APIs, SHA-1/size verification, native archive extraction, an installation progress UI, desktop Java runtime detection, a desktop process-launch pipeline, launch preflight checks, installed-file verification, a dashboard verification action, configurable heap-memory controls, Microsoft device-code OAuth request/polling foundations, Fabric loader/profile metadata lookup, Forge promotion lookup, and Adoptium Temurin runtime catalog lookup have been implemented in source. These authentication and loader/runtime additions are metadata foundations only, not completed sign-in or installation flows. Build and runtime testing have not yet been run.
+Mojang manifest/metadata retrieval, a platform-aware install-plan model, launch-argument parsing, launch-configuration preparation, platform download APIs, SHA-1/size verification, native archive extraction, an installation progress UI, desktop Java runtime detection, a desktop process-launch pipeline, launch preflight checks, installed-file verification, a dashboard verification action, configurable heap-memory controls, Microsoft device-code OAuth request/polling foundations, Fabric loader/profile metadata lookup, Forge promotion lookup, and Adoptium Temurin runtime catalog lookup have been implemented in source. These authentication and loader/runtime additions are metadata foundations only, not completed sign-in or installation flows. Modrinth search, game-version/loader filtering, project version browsing, and direct mod/resource-pack file downloads are implemented in separate navigation sections. Modpack `.mrpack` files can be downloaded, but automatic profile creation, manifest parsing, dependency downloads, and override extraction are not implemented yet. Build and runtime testing have not yet been run.
