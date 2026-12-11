@@ -242,6 +242,7 @@ Java_com_zennbu_voxellauncher_AndroidEmbeddedJvm_nativeRequestStop(JNIEnv*, jcla
     jmethodID interrupt = threadClass ? env->GetMethodID(threadClass, "interrupt", "()V") : nullptr;
     if (interrupt) env->CallVoidMethod(mainThread, interrupt);
     if (threadClass) env->DeleteLocalRef(threadClass);
+    env->DeleteLocalRef(mainThread);
     if (attached) vm->DetachCurrentThread();
 }
 
