@@ -163,3 +163,11 @@ The Settings panel now reads live platform diagnostics instead of guessing devic
 - An explicit graphics status; renderer choices remain preferences only until their native backends are integrated.
 
 Desktop also reports its OS, architecture, JVM memory and available filesystem space through the same cross-platform diagnostics contract. These are informational checks, not a claim that Android Java launching or GL/Vulkan renderer integration is complete.
+
+
+## Android runtime staging and Forge validation groundwork
+
+- Added inspection of an Android JVM runtime directory under the app-private `runtimes/<major>/` layout. A candidate must contain `bin/java`, `lib/server/libjvm.so`, and a `release` metadata file.
+- Android runtime detection now reports staged runtime metadata but deliberately keeps `available=false` until Android linker compatibility and JVM startup are proven. It does not execute downloaded binaries or accept a desktop JRE as Android-ready.
+- Added exact Forge Maven installer artifact validation for a requested Minecraft/Forge version, beyond relying only on recommended/latest promotion aliases.
+- These are runtime/compatibility groundwork, not completed Android Java installation, native bridge, renderer drivers, or Forge installer execution on Android.
