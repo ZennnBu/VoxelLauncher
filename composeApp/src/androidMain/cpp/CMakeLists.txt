@@ -13,3 +13,14 @@ target_link_libraries(tessera_bridge
     vulkan
     dl
 )
+
+add_library(main SHARED
+    sdl_main.cpp
+)
+
+target_compile_features(main PRIVATE cxx_std_17)
+target_compile_options(main PRIVATE -Wall -Wextra -Werror=return-type)
+target_link_libraries(main
+    log
+    dl
+)
