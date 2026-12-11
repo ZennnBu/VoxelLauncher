@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(voxel_android_bridge LANGUAGES C CXX)
+
+add_library(tessera_bridge SHARED
+    voxel_android_bridge.cpp
+)
+
+target_compile_features(tessera_bridge PRIVATE cxx_std_17)
+target_compile_options(tessera_bridge PRIVATE -Wall -Wextra -Werror=return-type)
+target_link_libraries(tessera_bridge
+    android
+    log
+    vulkan
+    dl
+)
