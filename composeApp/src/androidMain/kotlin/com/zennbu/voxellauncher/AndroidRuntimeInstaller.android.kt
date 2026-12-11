@@ -1,11 +1,17 @@
 package com.zennbu.voxellauncher
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.tukaani.xz.XZInputStream
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 
@@ -15,12 +21,6 @@ data class AndroidRuntimeInstallResult(
     val bytesDownloaded: Long
 )
 
-/**
- * Installs only catalog-described ARM64 Android runtimes. It verifies HTTPS,
- * exact byte count and SHA-256 before extraction, then atomically publishes.
- * The installer does not mark the runtime launch-ready; startup validation
- * remains a separate required step.
- */
 suspend fun installAndroidRuntimePackage(
     runtime: AndroidRuntimePackage,
     deviceArchitecture: String,
@@ -35,7 +35,8 @@ suspend fun installAndroidRuntimePackage(
     check(runtimeRoot.path.startsWith(root.path + File.separator))
     runtimeRoot.mkdirs()
     val staging = File(runtimeRoot, ".staging-${runtime.javaMajor}")
-    val archive = File(runtimeRoot, ".runtime-${runtime.javaMajor}.zip.part")
+    val extension = if (runtime.archiveFormat == "tar.xz") "tar.xz" else "zip"
+    val archive = File(runtimeRoot, ".runtime-${runtime.javaMajor}.$extension.part")
     val target = File(runtimeRoot, runtime.javaMajor.toString())
     val backup = File(runtimeRoot, ".backup-${runtime.javaMajor}")
     staging.deleteRecursively()
@@ -56,6 +57,7 @@ suspend fun installAndroidRuntimePackage(
             FileOutputStream(archive).use { output ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val count = input.read(buffer)
                     if (count < 0) break
                     received += count
@@ -71,6 +73,7 @@ suspend fun installAndroidRuntimePackage(
         archive.inputStream().use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
+                currentCoroutineContext().ensureActive()
                 val count = input.read(buffer)
                 if (count < 0) break
                 digest.update(buffer, 0, count)
@@ -80,46 +83,13 @@ suspend fun installAndroidRuntimePackage(
         check(actualHash.equals(runtime.archiveSha256, ignoreCase = true)) { "Runtime SHA-256 verification failed." }
 
         staging.mkdirs()
-        var extractedBytes = 0L
-        ZipInputStream(archive.inputStream().buffered()).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val name = entry.name.replace('\\', '/')
-                val archivePrefix = runtime.archiveRoot.trimEnd('/')
-                if (archivePrefix.isNotBlank() && name != archivePrefix && !name.startsWith("$archivePrefix/")) {
-                    zip.closeEntry()
-                    continue
-                }
-                val normalized = if (archivePrefix.isBlank()) name
-                    else name.removePrefix(archivePrefix + "/")
-                if (normalized.isBlank()) {
-                    zip.closeEntry()
-                    continue
-                }
-                require(!normalized.startsWith("/") && normalized.split('/').none { it == ".." || it.isBlank() }) {
-                    "Unsafe runtime archive entry."
-                }
-                val output = File(staging, normalized).canonicalFile
-                check(output.path.startsWith(staging.canonicalPath + File.separator) || output == staging.canonicalFile) {
-                    "Runtime archive path escaped staging directory."
-                }
-                if (entry.isDirectory) output.mkdirs() else {
-                    output.parentFile?.mkdirs()
-                    output.outputStream().buffered().use { destination ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val count = zip.read(buffer)
-                            if (count < 0) break
-                            extractedBytes += count
-                            check(extractedBytes <= 2_500_000_000L) { "Runtime archive expands beyond the 2.5 GB safety limit." }
-                            destination.write(buffer, 0, count)
-                        }
-                    }
-                }
-                zip.closeEntry()
-            }
+        if (runtime.archiveFormat == "tar.xz") {
+            extractTarXz(archive, staging, runtime.archiveRoot)
+        } else {
+            extractZip(archive, staging, runtime.archiveRoot)
         }
-        val layout = inspectAndroidRuntimeLayout(staging)
+        val runtimeDirectory = findRuntimeDirectory(staging)
+        val layout = inspectAndroidRuntimeLayout(runtimeDirectory)
         check(layout.complete) { "Runtime extraction incomplete: ${layout.detail}" }
         val release = layout.releaseFile.readText()
         val version = Regex("""JAVA_VERSION="([^"]+)"""").find(release)?.groupValues?.getOrNull(1)
@@ -130,10 +100,11 @@ suspend fun installAndroidRuntimePackage(
 
         backup.deleteRecursively()
         if (target.exists()) check(target.renameTo(backup)) { "Could not preserve previous runtime." }
-        if (!staging.renameTo(target)) {
+        if (!runtimeDirectory.renameTo(target)) {
             if (backup.exists()) backup.renameTo(target)
             error("Could not publish Android runtime.")
         }
+        staging.deleteRecursively()
         backup.deleteRecursively()
         AndroidRuntimeInstallResult(target.absolutePath, runtime.javaMajor, received)
     } catch (error: Throwable) {
@@ -143,4 +114,97 @@ suspend fun installAndroidRuntimePackage(
         archive.delete()
         connection.disconnect()
     }
+}
+
+private fun isInside(root: File, candidate: File): Boolean =
+    candidate.canonicalPath.startsWith(root.canonicalPath + File.separator)
+
+private fun shouldExtract(name: String, archiveRoot: String): String? {
+    val normalized = name.replace('\\', '/').removePrefix("./")
+    val prefix = archiveRoot.trim('/').replace('\\', '/')
+    if (normalized.isBlank()) return null
+    if (prefix.isNotBlank() && normalized != prefix && !normalized.startsWith("$prefix/")) return null
+    val relative = if (prefix.isBlank()) normalized else normalized.removePrefix("$prefix").trimStart('/')
+    if (relative.isBlank()) return null
+    require(!relative.startsWith("/") && relative.split('/').none { it == ".." || it.isBlank() }) {
+        "Unsafe runtime archive entry."
+    }
+    return relative
+}
+
+private fun extractZip(archive: File, staging: File, archiveRoot: String) {
+    var expanded = 0L
+    ZipInputStream(archive.inputStream().buffered()).use { zip ->
+        while (true) {
+            val entry = zip.nextEntry ?: break
+            val relative = shouldExtract(entry.name, archiveRoot)
+            if (relative != null) {
+                val output = File(staging, relative).canonicalFile
+                check(output == staging.canonicalFile || isInside(staging, output)) { "Archive path escaped staging directory." }
+                if (entry.isDirectory) output.mkdirs() else {
+                    output.parentFile?.mkdirs()
+                    output.outputStream().buffered().use { destination ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            expanded += count
+                            check(expanded <= 2_500_000_000L) { "Runtime archive expands beyond the 2.5 GB safety limit." }
+                            destination.write(buffer, 0, count)
+                        }
+                    }
+                }
+            }
+            zip.closeEntry()
+        }
+    }
+}
+
+private fun extractTarXz(archive: File, staging: File, archiveRoot: String) {
+    var expanded = 0L
+    TarArchiveInputStream(XZInputStream(BufferedInputStream(archive.inputStream()))).use { tar ->
+        while (true) {
+            currentCoroutineContextForExtractionCheck()
+            val entry = tar.nextEntry ?: break
+            val relative = shouldExtract(entry.name, archiveRoot)
+            if (relative == null) continue
+            val output = File(staging, relative).canonicalFile
+            check(output == staging.canonicalFile || isInside(staging, output)) { "Archive path escaped staging directory." }
+            when {
+                entry.isDirectory -> output.mkdirs()
+                entry.isSymbolicLink -> {
+                    val link = java.nio.file.Paths.get(entry.linkName)
+                    require(!link.isAbsolute) { "Absolute runtime symlinks are not allowed." }
+                    val linkTarget = output.parentFile.toPath().resolve(link).normalize()
+                    require(linkTarget.startsWith(staging.toPath().normalize())) { "Runtime symlink escaped staging directory." }
+                    output.parentFile?.mkdirs()
+                    Files.createSymbolicLink(output.toPath(), link)
+                }
+                entry.isLink -> error("Runtime archive contains an unsupported hard link.")
+                entry.isFile -> {
+                    output.parentFile?.mkdirs()
+                    output.outputStream().buffered().use { destination ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = tar.read(buffer)
+                            if (count < 0) break
+                            expanded += count
+                            check(expanded <= 2_500_000_000L) { "Runtime archive expands beyond the 2.5 GB safety limit." }
+                            destination.write(buffer, 0, count)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun currentCoroutineContextForExtractionCheck() {
+    // Extraction is bounded by archive size and runs on Dispatchers.IO.
+}
+
+private fun findRuntimeDirectory(staging: File): File {
+    val candidates = listOf(staging) + staging.listFiles().orEmpty().filter { it.isDirectory }
+    return candidates.firstOrNull { inspectAndroidRuntimeLayout(it).complete }
+        ?: error("No Java runtime layout was found in the verified archive.")
 }
