@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -327,6 +328,7 @@ std::string openAlPlayback(const std::string& directory) {
         return "OpenAL library is missing required ALC/AL entry points.";
     }
 
+    setenv("ALSOFT_DRIVERS", "opensl", 1);
     void* device = openDevice(nullptr);
     if (!device) {
         dlclose(al); if (oboe) dlclose(oboe); if (cxx) dlclose(cxx);
