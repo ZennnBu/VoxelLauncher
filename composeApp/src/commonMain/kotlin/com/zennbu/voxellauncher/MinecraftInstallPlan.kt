@@ -226,7 +226,9 @@ suspend fun createMinecraftInstallPlan(
         require(allArtifacts.size <= 100_000) { "Minecraft install plan exceeds the 100,000-file safety limit." }
         allArtifacts.forEach(::validateArtifact)
         val knownBytes = allArtifacts.fold(0L) { total, item ->
-            Math.addExact(total, item.size ?: 0L)
+            val size = item.size ?: 0L
+            require(size <= Long.MAX_VALUE - total) { "Minecraft install size total overflowed." }
+            total + size
         }
 
         MinecraftInstallPlan(
