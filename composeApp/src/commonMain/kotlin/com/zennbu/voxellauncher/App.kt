@@ -226,7 +226,7 @@ private fun GamePanel(modifier: Modifier = Modifier) {
             } else {
                 installPlan?.let { plan ->
                     Text(
-                        "Install plan: ${plan.plannedFileCount} files • ${plan.libraries.size} libraries • ${"%.1f".format(plan.totalKnownBytes / 1_000_000_000.0)} GB known",
+                        "Linux plan: ${plan.plannedFileCount} files • ${plan.libraries.size} libraries • ${plan.nativeLibraries.size} native • ${"%.1f".format(plan.totalKnownBytes / 1_000_000_000.0)} GB known",
                         color = Gold,
                         fontSize = 10.sp
                     )
