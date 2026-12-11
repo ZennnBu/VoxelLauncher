@@ -159,6 +159,45 @@ fun ModpackProfilesScreen(modifier: Modifier = Modifier) {
                                 } finally { checkingLoader = false }
                             }
                         }) { Text(if (checkingLoader) "CHECKING…" else "CHECK LOADER") }
+                        val hasFabric = p.loaders.any { it.startsWith("fabric:", true) || it.startsWith("fabric-loader:", true) }
+                        val hasForge = p.loaders.any { it.startsWith("forge:", true) }
+                        Button(enabled = !busy && !checkingLoader && hasFabric, onClick = {
+                            scope.launch {
+                                checkingLoader = true
+                                loaderCheckText = "Installing official Fabric profile and libraries…"
+                                try {
+                                    val result = installFabricIntoProfile(p.id, root) { loaderCheckText = it }
+                                    loaderCheckText = "Fabric installed • ${result.installedLibraries} libraries • launch merge pending"
+                                } catch (e: Exception) {
+                                    loaderCheckText = "Fabric install failed • ${e.message ?: "unknown error"}"
+                                } finally { checkingLoader = false; refreshProfiles() }
+                            }
+                        }) { Text("INSTALL FABRIC") }
+                        Button(enabled = !busy && !checkingLoader && hasForge, onClick = {
+                            scope.launch {
+                                checkingLoader = true
+                                loaderCheckText = "Preparing official Forge installer…"
+                                try {
+                                    downloadForgeInstallerForProfile(p.id, root) { loaderCheckText = it }
+                                    loaderCheckText = "Forge installer downloaded • execution still pending"
+                                } catch (e: Exception) {
+                                    loaderCheckText = "Forge download failed • ${e.message ?: "unknown error"}"
+                                } finally { checkingLoader = false; refreshProfiles() }
+                            }
+                        }) { Text("DOWNLOAD FORGE") }
+                        Button(enabled = !busy && !checkingLoader, onClick = {
+                            scope.launch {
+                                checkingLoader = true
+                                loaderCheckText = "Re-checking loader metadata…"
+                                try {
+                                    val checks = reverifyProfileLoaderInstall(p.id, root)
+                                    loaderCheckText = if (checks.all { it.compatible }) "Re-verified • compatible"
+                                        else "Re-verified • incompatible: " + checks.filterNot { it.compatible }.joinToString { it.detail }
+                                } catch (e: Exception) {
+                                    loaderCheckText = "Re-verification failed • ${e.message ?: "unknown error"}"
+                                } finally { checkingLoader = false; refreshProfiles() }
+                            }
+                        }) { Text("RE-VERIFY") }
                         Button(enabled = !busy && active != p.id, onClick = {
                             scope.launch {
                                 busy = true
