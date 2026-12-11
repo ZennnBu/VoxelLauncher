@@ -13,11 +13,16 @@ data class AndroidRuntimeLayout(
 
 internal fun inspectAndroidRuntimeLayout(root: File): AndroidRuntimeLayout {
     val java = File(root, "bin/java")
-    val jvm = File(root, "lib/server/libjvm.so")
+    val jvmCandidates = listOf(
+        File(root, "lib/server/libjvm.so"),
+        File(root, "lib/aarch64/server/libjvm.so"),
+        File(root, "lib/aarch64/libjvm.so")
+    )
+    val jvm = jvmCandidates.firstOrNull { it.isFile } ?: jvmCandidates.first()
     val release = File(root, "release")
     val missing = buildList {
         if (!java.isFile) add("bin/java")
-        if (!jvm.isFile) add("lib/server/libjvm.so")
+        if (!jvm.isFile) add("ARM64-compatible libjvm.so")
         if (!release.isFile) add("release metadata")
     }
     return AndroidRuntimeLayout(
