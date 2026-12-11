@@ -19,7 +19,10 @@ data class MinecraftAccountSession(
     val accessToken: String,
     val userType: String = "msa",
     val clientId: String = "",
-    val xuid: String = ""
+    val xuid: String = "",
+    val refreshToken: String? = null,
+    val expiresInSeconds: Long = 0L,
+    val userHash: String = ""
 )
 
 data class MinecraftLaunchResult(
