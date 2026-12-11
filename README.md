@@ -149,3 +149,17 @@ Profile selection is still local management state; it does not yet switch the Mi
 - If the shared base-game version already exists and passes verification, profile setup reuses it rather than downloading the same client, libraries and assets again.
 - The shared base-game files remain in the standard launcher directories; profile-specific mods, resource packs, saves and configuration remain in the profile's own game directory.
 - These changes are source-level implementation only; compilation and real launch tests have not been run.
+
+
+## Device compatibility diagnostics
+
+The Settings panel now reads live platform diagnostics instead of guessing device support:
+- Android manufacturer/model, OS release and API level.
+- Supported Android ABIs and the launcher's normalized primary architecture.
+- Total and currently available system RAM.
+- Available storage for the launcher app's private files directory.
+- The exact app-private game-data directory used by the launcher.
+- An explicit Android Java-launch status; Android game launching remains unavailable until a compatible Java runtime and native integration are implemented.
+- An explicit graphics status; renderer choices remain preferences only until their native backends are integrated.
+
+Desktop also reports its OS, architecture, JVM memory and available filesystem space through the same cross-platform diagnostics contract. These are informational checks, not a claim that Android Java launching or GL/Vulkan renderer integration is complete.
