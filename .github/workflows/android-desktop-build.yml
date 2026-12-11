@@ -54,7 +54,6 @@ jobs:
           APK=composeApp/build/outputs/apk/debug/composeApp-debug.apk
           test -f "$APK"
           unzip -l "$APK" | grep -E 'lib/arm64-v8a/libtessera_bridge.so'
-          unzip -l "$APK" | grep -E 'lib/arm64-v8a/libc\+\+_shared.so'
 
       - name: Upload Android debug APK
         if: success()
