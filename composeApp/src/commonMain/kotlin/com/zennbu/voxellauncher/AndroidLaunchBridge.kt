@@ -30,3 +30,35 @@ fun validateAndroidJvmLaunchRequest(request: AndroidJvmLaunchRequest): AndroidLa
     }
     return AndroidLaunchGate(blockers.isEmpty(), blockers)
 }
+
+/**
+ * Builds Android-specific VM flags after the selected ARM64 runtime has passed
+ * its startup probe. Mojang placeholders must already have been resolved.
+ */
+fun buildAndroidJvmArguments(
+    metadataArguments: List<String>,
+    minimumMemoryMb: Int,
+    maximumMemoryMb: Int,
+    gameDirectory: String,
+    nativeDirectory: String,
+    temporaryDirectory: String
+): List<String> {
+    require(minimumMemoryMb >= 256)
+    require(maximumMemoryMb >= minimumMemoryMb)
+    require(gameDirectory.isNotBlank() && nativeDirectory.isNotBlank() && temporaryDirectory.isNotBlank())
+    val managed = metadataArguments.filterNot { argument ->
+        argument.startsWith("-Xms") ||
+            argument.startsWith("-Xmx") ||
+            argument.startsWith("-Djava.library.path=") ||
+            argument == "-cp" || argument == "-classpath"
+    }
+    return buildList {
+        add("-Xms${minimumMemoryMb}m")
+        add("-Xmx${maximumMemoryMb}m")
+        add("-Djava.library.path=$nativeDirectory")
+        add("-Duser.home=$gameDirectory")
+        add("-Djava.io.tmpdir=$temporaryDirectory")
+        add("-Dfile.encoding=UTF-8")
+        addAll(managed)
+    }
+}
