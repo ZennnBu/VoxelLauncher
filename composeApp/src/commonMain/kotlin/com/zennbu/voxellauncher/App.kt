@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -106,8 +107,13 @@ private fun GamePanel(modifier: Modifier = Modifier) {
     var planLoading by remember { mutableStateOf(false) }
     var planError by remember { mutableStateOf(false) }
     var launchArguments by remember { mutableStateOf<MinecraftLaunchArguments?>(null) }
+    var installing by remember { mutableStateOf(false) }
+    var installProgress by remember { mutableStateOf<DownloadProgress?>(null) }
+    var installMessage by remember { mutableStateOf<String?>(null) }
+    var installError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val launcherPlatform = remember { detectLauncherPlatform() }
+    val javaRuntime = remember { detectJavaRuntime() }
 
     fun refreshVersions() {
         scope.launch {
@@ -239,13 +245,65 @@ private fun GamePanel(modifier: Modifier = Modifier) {
                     Text("Launch metadata: ${args.jvmArguments.size} JVM args • ${args.gameArguments.size} game args • ${if (args.usesModernArgumentFormat) "Modern" else "Legacy"} format", color = Muted, fontSize = 9.sp)
                 }
             }
-            Box(Modifier.fillMaxWidth().background(Color(0xFF55452A), RoundedCornerShape(10.dp))
-                .padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
-                Text("INSTALL / PLAY — COMING NEXT", color = Color(0xFFD7C6A5), fontSize = 12.sp,
-                    fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            if (installing) {
+                val progress = installProgress
+                Text(
+                    progress?.let { "Downloading ${it.currentFile} • ${(it.fraction * 100).toInt()}%" }
+                        ?: "Starting installation...",
+                    color = Gold, fontSize = 10.sp
+                )
+                LinearProgressIndicator(
+                    progress = { progress?.fraction ?: 0f },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Gold,
+                    trackColor = PanelAlt
+                )
             }
-            Text("Metadata is connected. Downloading game files and launching are not implemented yet.",
-                color = Muted, fontSize = 10.sp)
+            installMessage?.let { Text(it, color = Gold, fontSize = 10.sp) }
+            installError?.let { Text(it, color = Color(0xFFE09A83), fontSize = 10.sp) }
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(if (installing || installPlan == null) Color(0xFF55452A) else Gold, RoundedCornerShape(10.dp))
+                    .clickable(enabled = !installing && installPlan != null) {
+                        val plan = installPlan ?: return@clickable
+                        installing = true
+                        installProgress = null
+                        installError = null
+                        installMessage = null
+                        scope.launch {
+                            try {
+                                val installedAt = downloadMinecraftInstallPlan(
+                                    plan = plan,
+                                    gameDirectory = defaultMinecraftDirectory()
+                                ) { progress -> installProgress = progress }
+                                installMessage = "Minecraft ${plan.versionId} files installed at $installedAt"
+                            } catch (error: Exception) {
+                                installError = error.message ?: "Installation failed. Check storage and internet."
+                            } finally {
+                                installing = false
+                            }
+                        }
+                    }
+                    .padding(vertical = 15.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    when {
+                        installing -> "INSTALLING..."
+                        installPlan == null -> "PREPARING INSTALL..."
+                        installMessage != null -> "INSTALL AGAIN"
+                        else -> "INSTALL MINECRAFT"
+                    },
+                    color = if (installPlan == null || installing) Color(0xFFD7C6A5) else Background,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 1.sp
+                )
+            }
+            Text(
+                "Java runtime: ${javaRuntime.version ?: javaRuntime.detail}. Game launching and runtime installation are not ready yet.",
+                color = Muted, fontSize = 10.sp
+            )
         }
     }
 }
@@ -258,7 +316,7 @@ private fun SettingsPanel(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text("QUICK SETTINGS", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         SettingValue("Loader", "Vanilla")
-        SettingValue("Java runtime", "Auto detect")
+        SettingValue("Java runtime", detectJavaRuntime().version ?: "Not available")
         SettingValue("Memory", "Auto")
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF302C26)))
         Text("GRAPHICS RENDERER", color = Gold, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
