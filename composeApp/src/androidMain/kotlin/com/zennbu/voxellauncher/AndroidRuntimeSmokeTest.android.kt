@@ -32,10 +32,13 @@ suspend fun validateAndroidRuntimeStartup(
         clearAndroidRuntimeValidation(root)
         return@withContext AndroidRuntimeSmokeTestResult(false, null, "", layout.detail)
     }
+    val probeOutput = File(root, ".java-version-probe.txt")
+    probeOutput.delete()
     val process = try {
         ProcessBuilder(layout.javaExecutable.absolutePath, "-version")
             .directory(root)
             .redirectErrorStream(true)
+            .redirectOutput(probeOutput)
             .apply {
                 val nativeDirs = listOf(
                     File(root, "lib"),
@@ -60,7 +63,10 @@ suspend fun validateAndroidRuntimeStartup(
         clearAndroidRuntimeValidation(root)
         return@withContext AndroidRuntimeSmokeTestResult(false, null, "", "Java version probe timed out.")
     }
-    val output = process.inputStream.bufferedReader().use { it.readText().take(16_384) }
+    val output = runCatching {
+        probeOutput.inputStream().bufferedReader().use { it.readText().take(16_384) }
+    }.getOrDefault("")
+    probeOutput.delete()
     val version = Regex("""version "([^"]+)"""").find(output)?.groupValues?.getOrNull(1)
     val major = version?.removePrefix("1.")?.substringBefore('.')?.toIntOrNull()
         ?: version?.substringBefore('.')?.toIntOrNull()
