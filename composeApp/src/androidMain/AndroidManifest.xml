@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <application android:name="com.zennbu.voxellauncher.VoxelLauncherApplication" android:allowBackup="false" android:label="VoxelLauncher"
         android:theme="@android:style/Theme.Material.NoActionBar" android:supportsRtl="true">
+        <activity android:name="com.zennbu.voxellauncher.VoxelGameActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|smallestScreenSize"
+            android:exported="false" android:screenOrientation="landscape" />
         <activity android:name="com.zennbu.voxellauncher.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="true" android:screenOrientation="landscape">
