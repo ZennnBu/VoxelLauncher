@@ -21,10 +21,12 @@ data class MinecraftInstallPlan(
     val client: DownloadArtifact?,
     val libraries: List<DownloadArtifact>,
     val assetIndex: DownloadArtifact?,
+    val assetObjects: List<DownloadArtifact>,
     val totalKnownBytes: Long
 ) {
     val plannedFileCount: Int
-        get() = (if (client != null) 1 else 0) + libraries.size + (if (assetIndex != null) 1 else 0)
+        get() = (if (client != null) 1 else 0) + libraries.size +
+            (if (assetIndex != null) 1 else 0) + assetObjects.size
 }
 
 private val installPlanJson = Json { ignoreUnknownKeys = true }
@@ -65,9 +67,31 @@ suspend fun createMinecraftInstallPlan(version: MinecraftVersion): MinecraftInst
             assetIndexObject?.get("id")?.jsonPrimitive?.contentOrNull?.let { "indexes/$it.json" }
         )
 
+        val assetObjects = if (assetIndexArtifact != null) {
+            val indexRoot = installPlanJson.parseToJsonElement(
+                http.get(assetIndexArtifact.url).bodyAsText()
+            ).jsonObject
+            indexRoot["objects"]?.jsonObject?.mapNotNull { (assetName, value) ->
+                val objectData = value.jsonObject
+                val hash = objectData["hash"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+                val size = objectData["size"]?.jsonPrimitive?.longOrNull
+                val prefix = hash.take(2)
+                DownloadArtifact(
+                    name = assetName,
+                    url = "https://resources.download.minecraft.net/$prefix/$hash",
+                    sha1 = hash,
+                    size = size,
+                    relativePath = "objects/$prefix/$hash"
+                )
+            }.orEmpty()
+        } else {
+            emptyList()
+        }
+
         val javaMajor = root["javaVersion"]?.jsonObject
             ?.get("majorVersion")?.jsonPrimitive?.intOrNull
-        val allArtifacts = listOfNotNull(clientArtifact, assetIndexArtifact) + libraryArtifacts
+        val allArtifacts = listOfNotNull(clientArtifact, assetIndexArtifact) +
+            libraryArtifacts + assetObjects
         val knownBytes = allArtifacts.sumOf { it.size ?: 0L }
 
         MinecraftInstallPlan(
@@ -77,6 +101,7 @@ suspend fun createMinecraftInstallPlan(version: MinecraftVersion): MinecraftInst
             client = clientArtifact,
             libraries = libraryArtifacts,
             assetIndex = assetIndexArtifact,
+            assetObjects = assetObjects,
             totalKnownBytes = knownBytes
         )
     } finally {
