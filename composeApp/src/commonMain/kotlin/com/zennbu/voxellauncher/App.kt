@@ -639,6 +639,9 @@ private fun DeviceDiagnosticsPanel() {
         Text("Game files: ${info.appDataDirectory}", color = Muted, fontSize = 7.sp, maxLines = 1)
         Text(if (info.javaLaunchSupported) "Java launch: desktop process supported" else "Java launch: Android runtime integration pending",
             color = if (info.javaLaunchSupported) Gold else Color(0xFFE0B56C), fontSize = 8.sp)
+        Text("GPU: ${info.gpuRenderer}", color = White, fontSize = 8.sp, maxLines = 1)
+        Text("OpenGL: ${info.openGlVersion}", color = Muted, fontSize = 8.sp, maxLines = 1)
+        Text("Vulkan hardware: ${if (info.vulkanAvailable) "Detected" else "Not detected"}", color = Muted, fontSize = 8.sp)
         Text(info.graphicsStatus, color = Muted, fontSize = 7.sp, maxLines = 2)
     }
 }
