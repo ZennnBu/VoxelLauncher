@@ -1,3 +1,6 @@
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 package com.zennbu.voxellauncher
 
 import kotlinx.coroutines.Dispatchers
@@ -55,11 +58,21 @@ suspend fun executeAndroidJvmProcess(
         .start()
 
     val output = StringBuilder()
-    process.inputStream.bufferedReader().useLines { lines ->
-        lines.forEach { line ->
-            if (output.length < 256_000) output.appendLine(line)
-            onOutput(line)
+    try {
+        process.inputStream.bufferedReader().useLines { lines ->
+            lines.forEach { line ->
+                currentCoroutineContext().ensureActive()
+                if (output.length < 256_000) output.appendLine(line)
+                onOutput(line)
+            }
         }
+        AndroidJvmProcessResult(process.waitFor(), output.toString())
+    } catch (cancelled: CancellationException) {
+        process.destroy()
+        if (process.isAlive) process.destroyForcibly()
+        throw cancelled
+    } catch (error: Throwable) {
+        process.destroyForcibly()
+        throw error
     }
-    AndroidJvmProcessResult(process.waitFor(), output.toString())
 }
